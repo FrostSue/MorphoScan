@@ -1,0 +1,41 @@
+# Python derleme dosyaları
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Sanal ortamlar
+venv/
+env/
+.env/
+.venv/
+
+# Dağıtım / paketleme
+dist/
+build/
+*.egg-info/
+*.egg
+
+# Araç önbellekleri
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Çıktı dizini (üretilen taramalar)
+outputs/*
+!outputs/.gitkeep
+
+# Jupyter
+*.ipynb_checkpoints/
+
+# IDE yapılandırmaları
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS meta verileri
+.DS_Store
+
+# Windows küçük resim önbelleği
+Thumbs.db
