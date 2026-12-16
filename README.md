@@ -110,7 +110,7 @@ MorphoScan/
 ### 1. Depoyu Klonlayın
 
 ```bash
-git clone https://github.com/kullanici-adi/MorphoScan.git
+git clone https://github.com/FrostSue/MorphoScan.git
 cd MorphoScan
 ```
 
