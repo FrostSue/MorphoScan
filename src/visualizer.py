@@ -54,7 +54,7 @@ class PipelineVisualizer:
         panels = [
             (self._bgr_to_rgb(detection["small_image"]), "1. Orijinal Giriş Görüntüsü", "gray"),
             (detection["closed_gray"], "2. Morfolojik Kapama\n(Yazıların Silinmesi)", "gray"),
-            (self._bgr_to_rgb(contour_vis), "3. Canny Kenar Tespiti\nve 4 Köşe Konturu", None),
+            (self._bgr_to_rgb(contour_vis), "3. Aday Dörtgen Puanlama\nve Seçilen 4 Köşe", None),
             (self._bgr_to_rgb(enhancement["warped"]), "4. Perspektif Düzeltme\n(Kuşbakışı Görünüm)", None),
             (self._bgr_to_rgb(final_output) if len(final_output.shape) == 3 else final_output,
              "5. Gölge Temizleme ve Adaptif Eşikleme\n(Tarayıcı Çıktısı)", "gray" if mode == "bw" else None),
@@ -90,7 +90,8 @@ class PipelineVisualizer:
                     f"Alt-Sağ  : ({br[0]:.0f}, {br[1]:.0f})",
                     f"Alt-Sol  : ({bl[0]:.0f}, {bl[1]:.0f})",
                     "",
-                    f"Yedek Mod : {'Evet' if detection['fallback_used'] else 'Hayır'}",
+                    f"Güven Skoru : {max(detection['score'], 0.0):.2f}",
+                    f"Tam Kare  : {'Evet (belge kadrajı dolduruyor)' if detection['fallback_used'] else 'Hayır'}",
                     f"Çıktı Modu : {'Renkli' if mode == 'color' else 'Siyah-Beyaz'}",
                 ]
                 ax.text(
@@ -122,11 +123,13 @@ class PipelineVisualizer:
         print(f"  [✓] Görsel Panel : {fig_path}")
 
         return {
+            "stem": stem,
             "scan_path": out_path,
             "dashboard_path": fig_path,
             "total_ms": total_ms,
             "corners": detection["corners"],
             "fallback_used": detection["fallback_used"],
+            "score": detection["score"],
         }
 
     def run_webcam(self, mode: str = "bw") -> None:
@@ -153,7 +156,7 @@ class PipelineVisualizer:
                 cv2.polylines(preview, [pts_int], True, (0, 255, 0), 2)
                 for pt in pts:
                     cv2.circle(preview, tuple(pt.astype(int)), 6, (0, 0, 255), -1)
-                status = "Yedek" if det["fallback_used"] else "Tespit Edildi"
+                status = "Tam Kare" if det["fallback_used"] else "Tespit Edildi"
                 color = (0, 165, 255) if det["fallback_used"] else (0, 255, 0)
                 cv2.putText(preview, f"Durum: {status}", (10, 30),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
