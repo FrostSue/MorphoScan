@@ -1,0 +1,205 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>MorphoScan — Sonuç Galerisi</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0d1117;color:#e6edf3;font-family:'Segoe UI',sans-serif;padding:20px}
+  h1{text-align:center;font-size:1.6rem;margin-bottom:6px;color:#58a6ff}
+  .subtitle{text-align:center;color:#8b949e;font-size:.9rem;margin-bottom:24px}
+  .stats{display:flex;justify-content:center;gap:32px;margin-bottom:28px}
+  .stat{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 24px;text-align:center}
+  .stat span{display:block;font-size:1.8rem;font-weight:700;color:#58a6ff}
+  .stat small{color:#8b949e;font-size:.8rem}
+  .filters{display:flex;justify-content:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+  .filter-btn{background:#21262d;border:1px solid #30363d;color:#c9d1d9;padding:6px 16px;border-radius:20px;cursor:pointer;font-size:.85rem;transition:.2s}
+  .filter-btn:hover,.filter-btn.active{background:#1f6feb;border-color:#1f6feb;color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(500px,1fr));gap:20px}
+  .card{background:#161b22;border:1px solid #30363d;border-radius:12px;overflow:hidden;transition:.2s}
+  .card:hover{border-color:#58a6ff;transform:translateY(-2px)}
+  .label{padding:10px 14px;font-size:.85rem;font-weight:600;color:#58a6ff;text-transform:capitalize;background:#0d1117}
+  .card img{width:100%;cursor:zoom-in;display:block}
+  .scan-row{display:flex;background:#0d1117}
+  .scan-row img{width:100%;cursor:zoom-in}
+  .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:999;align-items:center;justify-content:center}
+  .modal.open{display:flex}
+  .modal img{max-width:95vw;max-height:92vh;border-radius:8px;box-shadow:0 0 60px #58a6ff44}
+  .modal-label{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#161b22;border:1px solid #30363d;padding:8px 20px;border-radius:20px;font-size:.9rem;color:#c9d1d9}
+  .close-btn{position:fixed;top:16px;right:20px;font-size:2rem;cursor:pointer;color:#8b949e;line-height:1}
+  .close-btn:hover{color:#fff}
+</style>
+</head>
+<body>
+<h1>🔬 MorphoScan — Sonuç Galerisi</h1>
+<p class="subtitle">Morfolojik Kapama + LAB/CLAHE + 4-Nokta Perspektif Dönüşümü</p>
+<div class="stats">
+  <div class="stat"><span>21</span><small>İşlenen Görüntü</small></div>
+  <div class="stat"><span>~98ms</span><small>Ortalama Süre</small></div>
+  <div class="stat"><span>3</span><small>Aşamalı Pipeline</small></div>
+</div>
+<div class="filters">
+  <button class="filter-btn active" onclick="filterCards('all',this)">Tümü</button>
+  <button class="filter-btn" onclick="filterCards('fatura',this)">Fatura</button>
+  <button class="filter-btn" onclick="filterCards('makbuz',this)">Makbuz</button>
+  <button class="filter-btn" onclick="filterCards('gercek',this)">Belge Fotoğrafı</button>
+  <button class="filter-btn" onclick="filterCards('ornek',this)">Sentetik</button>
+</div>
+<div class="grid" id="grid">
+    <div class="card">
+      <div class="label">Fatura: taisuco</div>
+      <img src="fatura_05_taisuco_pipeline.png" alt="fatura_05_taisuco pipeline" loading="lazy" onclick="openModal(this.src,'Fatura: taisuco')">
+      <div class="scan-row">
+        <img src='fatura_05_taisuco_tarama.png' alt='tarama' onclick="openModal(this.src,'Fatura: taisuco — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Fatura: globalmall</div>
+      <img src="fatura_06_globalmall_pipeline.png" alt="fatura_06_globalmall pipeline" loading="lazy" onclick="openModal(this.src,'Fatura: globalmall')">
+      <div class="scan-row">
+        <img src='fatura_06_globalmall_tarama.png' alt='tarama' onclick="openModal(this.src,'Fatura: globalmall — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Fatura: edom</div>
+      <img src="fatura_07_edom_pipeline.png" alt="fatura_07_edom pipeline" loading="lazy" onclick="openModal(this.src,'Fatura: edom')">
+      <div class="scan-row">
+        <img src='fatura_07_edom_tarama.png' alt='tarama' onclick="openModal(this.src,'Fatura: edom — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Fatura: starbucks</div>
+      <img src="fatura_08_starbucks_pipeline.png" alt="fatura_08_starbucks pipeline" loading="lazy" onclick="openModal(this.src,'Fatura: starbucks')">
+      <div class="scan-row">
+        <img src='fatura_08_starbucks_tarama.png' alt='tarama' onclick="openModal(this.src,'Fatura: starbucks — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Fatura: taipei101</div>
+      <img src="fatura_09_taipei101_pipeline.png" alt="fatura_09_taipei101 pipeline" loading="lazy" onclick="openModal(this.src,'Fatura: taipei101')">
+      <div class="scan-row">
+        <img src='fatura_09_taipei101_tarama.png' alt='tarama' onclick="openModal(this.src,'Fatura: taipei101 — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">cell pic</div>
+      <img src="gercek_01_cell_pic_pipeline.png" alt="gercek_01_cell_pic pipeline" loading="lazy" onclick="openModal(this.src,'cell pic')">
+      <div class="scan-row">
+        <img src='gercek_01_cell_pic_tarama.png' alt='tarama' onclick="openModal(this.src,'cell pic — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">chart</div>
+      <img src="gercek_02_chart_pipeline.png" alt="gercek_02_chart pipeline" loading="lazy" onclick="openModal(this.src,'chart')">
+      <div class="scan-row">
+        <img src='gercek_02_chart_tarama.png' alt='tarama' onclick="openModal(this.src,'chart — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">desk</div>
+      <img src="gercek_03_desk_pipeline.png" alt="gercek_03_desk pipeline" loading="lazy" onclick="openModal(this.src,'desk')">
+      <div class="scan-row">
+        <img src='gercek_03_desk_tarama.png' alt='tarama' onclick="openModal(this.src,'desk — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">dollar bill</div>
+      <img src="gercek_04_dollar_bill_pipeline.png" alt="gercek_04_dollar_bill pipeline" loading="lazy" onclick="openModal(this.src,'dollar bill')">
+      <div class="scan-row">
+        <img src='gercek_04_dollar_bill_tarama.png' alt='tarama' onclick="openModal(this.src,'dollar bill — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">math cheat sheet</div>
+      <img src="gercek_05_math_cheat_sheet_pipeline.png" alt="gercek_05_math_cheat_sheet pipeline" loading="lazy" onclick="openModal(this.src,'math cheat sheet')">
+      <div class="scan-row">
+        <img src='gercek_05_math_cheat_sheet_tarama.png' alt='tarama' onclick="openModal(this.src,'math cheat sheet — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">notepad</div>
+      <img src="gercek_06_notepad_pipeline.png" alt="gercek_06_notepad pipeline" loading="lazy" onclick="openModal(this.src,'notepad')">
+      <div class="scan-row">
+        <img src='gercek_06_notepad_tarama.png' alt='tarama' onclick="openModal(this.src,'notepad — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">receipt</div>
+      <img src="gercek_07_receipt_pipeline.png" alt="gercek_07_receipt pipeline" loading="lazy" onclick="openModal(this.src,'receipt')">
+      <div class="scan-row">
+        <img src='gercek_07_receipt_tarama.png' alt='tarama' onclick="openModal(this.src,'receipt — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">tax</div>
+      <img src="gercek_08_tax_pipeline.png" alt="gercek_08_tax pipeline" loading="lazy" onclick="openModal(this.src,'tax')">
+      <div class="scan-row">
+        <img src='gercek_08_tax_tarama.png' alt='tarama' onclick="openModal(this.src,'tax — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Makbuz: hk seafood</div>
+      <img src="makbuz_01_hk_seafood_pipeline.png" alt="makbuz_01_hk_seafood pipeline" loading="lazy" onclick="openModal(this.src,'Makbuz: hk seafood')">
+      <div class="scan-row">
+        <img src='makbuz_01_hk_seafood_tarama.png' alt='tarama' onclick="openModal(this.src,'Makbuz: hk seafood — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Makbuz: sham shui</div>
+      <img src="makbuz_02_sham_shui_pipeline.png" alt="makbuz_02_sham_shui pipeline" loading="lazy" onclick="openModal(this.src,'Makbuz: sham shui')">
+      <div class="scan-row">
+        <img src='makbuz_02_sham_shui_tarama.png' alt='tarama' onclick="openModal(this.src,'Makbuz: sham shui — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Makbuz: banquet</div>
+      <img src="makbuz_03_banquet_pipeline.png" alt="makbuz_03_banquet pipeline" loading="lazy" onclick="openModal(this.src,'Makbuz: banquet')">
+      <div class="scan-row">
+        <img src='makbuz_03_banquet_tarama.png' alt='tarama' onclick="openModal(this.src,'Makbuz: banquet — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Sentetik #01</div>
+      <img src="ornek_belge_01_pipeline.png" alt="ornek_belge_01 pipeline" loading="lazy" onclick="openModal(this.src,'Sentetik #01')">
+      <div class="scan-row">
+        <img src='ornek_belge_01_tarama.png' alt='tarama' onclick="openModal(this.src,'Sentetik #01 — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Sentetik #02</div>
+      <img src="ornek_belge_02_pipeline.png" alt="ornek_belge_02 pipeline" loading="lazy" onclick="openModal(this.src,'Sentetik #02')">
+      <div class="scan-row">
+        <img src='ornek_belge_02_tarama.png' alt='tarama' onclick="openModal(this.src,'Sentetik #02 — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Sentetik #03</div>
+      <img src="ornek_belge_03_pipeline.png" alt="ornek_belge_03 pipeline" loading="lazy" onclick="openModal(this.src,'Sentetik #03')">
+      <div class="scan-row">
+        <img src='ornek_belge_03_tarama.png' alt='tarama' onclick="openModal(this.src,'Sentetik #03 — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Sentetik #04</div>
+      <img src="ornek_belge_04_pipeline.png" alt="ornek_belge_04 pipeline" loading="lazy" onclick="openModal(this.src,'Sentetik #04')">
+      <div class="scan-row">
+        <img src='ornek_belge_04_tarama.png' alt='tarama' onclick="openModal(this.src,'Sentetik #04 — Tarama')">
+      </div>
+    </div>    <div class="card">
+      <div class="label">Sentetik #05</div>
+      <img src="ornek_belge_05_pipeline.png" alt="ornek_belge_05 pipeline" loading="lazy" onclick="openModal(this.src,'Sentetik #05')">
+      <div class="scan-row">
+        <img src='ornek_belge_05_tarama.png' alt='tarama' onclick="openModal(this.src,'Sentetik #05 — Tarama')">
+      </div>
+    </div>
+</div>
+
+<div class="modal" id="modal" onclick="closeModal()">
+  <span class="close-btn" onclick="closeModal()">×</span>
+  <img id="modal-img" src="" alt="">
+  <div class="modal-label" id="modal-label"></div>
+</div>
+
+<script>
+function openModal(src, label) {
+  document.getElementById('modal-img').src = src;
+  document.getElementById('modal-label').textContent = label;
+  document.getElementById('modal').classList.add('open');
+  event.stopPropagation();
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+}
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+function filterCards(tag, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.card').forEach(c => {
+    const lbl = c.querySelector('.label').textContent.toLowerCase();
+    c.style.display = (tag==='all' || lbl.includes(tag)) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>
