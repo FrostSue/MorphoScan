@@ -4,6 +4,7 @@ from pathlib import Path
 
 import cv2
 
+from src.gallery import build_gallery
 from src.visualizer import PipelineVisualizer
 from src.utils import load_image, generate_sample_document
 
@@ -69,17 +70,18 @@ def run_batch(directory: str, mode: str, output_dir: str) -> None:
 
     print(f"\n[→] Toplu işlem: {len(files)} görüntü bulundu")
     viz = PipelineVisualizer(output_dir=output_dir)
-    total_times = []
+    results = []
     for idx, fpath in enumerate(files, 1):
         print(f"\n[{idx}/{len(files)}] {fpath.name}")
         image = load_image(str(fpath))
-        result = viz.process_and_visualize(image, stem=fpath.stem, mode=mode)
-        total_times.append(result["total_ms"])
+        results.append(viz.process_and_visualize(image, stem=fpath.stem, mode=mode))
 
-    avg_ms = sum(total_times) / len(total_times)
+    avg_ms = sum(r["total_ms"] for r in results) / len(results)
+    gallery_path = build_gallery(output_dir, results)
     print(f"\n[✓] Toplu işlem tamamlandı.")
     print(f"    Toplam görüntü : {len(files)}")
     print(f"    Ortalama süre  : {avg_ms:.1f} ms/görüntü")
+    print(f"    Galeri         : {gallery_path}")
 
 
 def main() -> None:
