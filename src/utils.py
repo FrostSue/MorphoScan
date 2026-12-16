@@ -28,14 +28,11 @@ def resize_with_aspect(image: np.ndarray, max_dim: int = 1024) -> tuple[np.ndarr
 
 def order_corners(pts: np.ndarray) -> np.ndarray:
     pts = pts.reshape(4, 2).astype(np.float32)
-    rect = np.zeros((4, 2), dtype=np.float32)
-    s = pts.sum(axis=1)
-    rect[0] = pts[np.argmin(s)]
-    rect[2] = pts[np.argmax(s)]
-    diff = np.diff(pts, axis=1)
-    rect[1] = pts[np.argmin(diff)]
-    rect[3] = pts[np.argmax(diff)]
-    return rect
+    center = pts.mean(axis=0)
+    angles = np.arctan2(pts[:, 1] - center[1], pts[:, 0] - center[0])
+    pts = pts[np.argsort(angles)]
+    start = int(np.argmin(pts.sum(axis=1)))
+    return np.roll(pts, -start, axis=0)
 
 
 def generate_sample_document(output_dir: str = "data/samples", count: int = 3) -> list[str]:
@@ -62,41 +59,35 @@ def generate_sample_document(output_dir: str = "data/samples", count: int = 3) -
             rw, rh = np.random.randint(40, 120), np.random.randint(20, 60)
             cv2.rectangle(doc, (rx, ry), (rx + rw, ry + rh), (200, 180, 180), -1)
 
-        angle = np.random.uniform(-15, 15)
-        tx = np.random.randint(80, 150)
-        ty = np.random.randint(100, 200)
+        bg_tone = np.random.randint(90, 170)
+        canvas[:] = (bg_tone, bg_tone + np.random.randint(-15, 15), bg_tone - np.random.randint(0, 30))
+        canvas = np.clip(canvas, 0, 255).astype(np.uint8)
+        canvas = cv2.GaussianBlur(
+            cv2.add(canvas, np.random.randint(0, 25, canvas.shape, dtype=np.uint8)), (3, 3), 0
+        )
 
         h_doc, w_doc = doc.shape[:2]
-        cx, cy = w_doc // 2, h_doc // 2
-        M_rot = cv2.getRotationMatrix2D((cx, cy), angle, 1.0)
+        angle = np.deg2rad(np.random.uniform(-15, 15))
+        scale = np.random.uniform(0.8, 0.95)
+        cx, cy = 350 + np.random.randint(-30, 30), 450 + np.random.randint(-30, 30)
+        base = np.float32([[-w_doc / 2, -h_doc / 2], [w_doc / 2, -h_doc / 2],
+                           [w_doc / 2, h_doc / 2], [-w_doc / 2, h_doc / 2]]) * scale
+        rot = np.float32([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        dst_pts = base @ rot.T + np.float32([cx, cy])
+        dst_pts += np.random.uniform(-25, 25, (4, 2)).astype(np.float32)
+        dst_pts[:, 0] = np.clip(dst_pts[:, 0], 10, 690)
+        dst_pts[:, 1] = np.clip(dst_pts[:, 1], 10, 890)
 
         src_pts = np.float32([[0, 0], [w_doc, 0], [w_doc, h_doc], [0, h_doc]])
-        dst_pts = src_pts + np.float32([
-            [np.random.randint(-20, 20), np.random.randint(-20, 20)],
-            [np.random.randint(-20, 20), np.random.randint(-20, 20)],
-            [np.random.randint(-20, 20), np.random.randint(-20, 20)],
-            [np.random.randint(-20, 20), np.random.randint(-20, 20)],
-        ])
-        M_persp = cv2.getPerspectiveTransform(src_pts, dst_pts)
-        doc_warped = cv2.warpPerspective(doc, M_persp, (w_doc, h_doc))
-        doc_warped = cv2.warpAffine(doc_warped, M_rot, (w_doc, h_doc))
+        M = cv2.getPerspectiveTransform(src_pts, dst_pts)
+        cv2.warpPerspective(doc, M, (700, 900), dst=canvas, borderMode=cv2.BORDER_TRANSPARENT)
 
         shadow_mask = np.ones((900, 700), dtype=np.float32)
-        sx = np.random.randint(0, 350)
-        sy = np.random.randint(0, 450)
-        shadow_mask[sy:sy + 300, sx:sx + 200] *= np.random.uniform(0.5, 0.8)
-        shadow_mask = cv2.GaussianBlur(shadow_mask, (101, 101), 0)
-
-        for c in range(3):
-            shadow_layer = (canvas[:, :, c].astype(np.float32) * shadow_mask).astype(np.uint8)
-            canvas[:, :, c] = shadow_layer
-
-        y_off = ty
-        x_off = tx
-        h_paste = min(h_doc, 900 - y_off)
-        w_paste = min(w_doc, 700 - x_off)
-        if h_paste > 0 and w_paste > 0:
-            canvas[y_off:y_off + h_paste, x_off:x_off + w_paste] = doc_warped[:h_paste, :w_paste]
+        sx = np.random.randint(0, 400)
+        sy = np.random.randint(0, 500)
+        shadow_mask[sy:sy + 400, sx:sx + 300] *= np.random.uniform(0.55, 0.8)
+        shadow_mask = cv2.GaussianBlur(shadow_mask, (151, 151), 0)
+        canvas = (canvas.astype(np.float32) * shadow_mask[:, :, None]).astype(np.uint8)
 
         noise = np.random.randint(0, 12, canvas.shape, dtype=np.uint8)
         canvas = cv2.add(canvas, noise)
