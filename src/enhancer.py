@@ -28,19 +28,22 @@ class DocumentEnhancer:
         M = cv2.getPerspectiveTransform(corners, dst)
         return cv2.warpPerspective(image, M, (target_w, target_h))
 
+    @staticmethod
+    def _odd(value: int) -> int:
+        return value if value % 2 == 1 else value + 1
+
     def _normalize_illumination(self, gray: np.ndarray) -> np.ndarray:
-        blurred = cv2.medianBlur(gray, 51)
-        blurred = blurred.astype(np.float32) + 1.0
-        normalized = (gray.astype(np.float32) / blurred * 255.0)
-        normalized = np.clip(normalized, 0, 255).astype(np.uint8)
-        return normalized
+        k = self._odd(max(15, min(gray.shape[:2]) // 25))
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+        background = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, kernel)
+        background = cv2.GaussianBlur(background, (k, k), 0).astype(np.float32) + 1.0
+        normalized = gray.astype(np.float32) / background * 255.0
+        return np.clip(normalized, 0, 255).astype(np.uint8)
 
     def enhance_bw(self, warped: np.ndarray) -> np.ndarray:
         gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
         normalized = self._normalize_illumination(gray)
-        block = self.adaptive_block_size
-        if block % 2 == 0:
-            block += 1
+        block = self._odd(max(self.adaptive_block_size, min(gray.shape[:2]) // 40))
         binary = cv2.adaptiveThreshold(
             normalized,
             255,
@@ -49,9 +52,10 @@ class DocumentEnhancer:
             block,
             self.adaptive_c,
         )
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2, 2))
-        cleaned = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
-        return cleaned
+        # Kağıt zemininde yerel eşiklemenin ürettiği karıncalanmayı bastırır:
+        # yalnızca normalize edilmiş görüntüde gerçekten koyu olan pikseller siyah kalır.
+        binary[normalized > 215] = 255
+        return binary
 
     def enhance_color(self, warped: np.ndarray) -> np.ndarray:
         lab = cv2.cvtColor(warped, cv2.COLOR_BGR2LAB)
