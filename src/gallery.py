@@ -4,6 +4,8 @@ from pathlib import Path
 CATEGORIES = [
     ("fatura", "Fatura"),
     ("makbuz", "Makbuz"),
+    ("bilet", "Bilet"),
+    ("belge", "Belge"),
     ("gercek", "Belge Fotoğrafı"),
     ("ornek", "Sentetik"),
 ]
@@ -80,8 +82,12 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
     n = len(results)
     avg = sum(r["total_ms"] for r in results) / n if n else 0.0
     full = sum(1 for r in results if r["fallback_used"])
+    # Yalnızca sonuçlarda bulunan kategorilerin düğmesi gösterilir; kullanıcının
+    # kendi adlandırdığı fotoğraflar "Diğer" altında toplanır.
+    present = {_category(r["stem"]) for r in results}
     buttons = ['<button class="active" data-cat="all">Tümü</button>'] + [
-        f'<button data-cat="{key}">{label}</button>' for key, label in CATEGORIES
+        f'<button data-cat="{key}">{label}</button>'
+        for key, label in CATEGORIES + [("diger", "Diğer")] if key in present
     ]
     page = f"""<!DOCTYPE html>
 <html lang="tr">
