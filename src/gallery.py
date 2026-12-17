@@ -22,7 +22,8 @@ h1{text-align:center;font-size:1.6rem;margin-bottom:6px;color:#58a6ff}
 .filters{display:flex;justify-content:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
 .filters button{background:#21262d;border:1px solid #30363d;color:#c9d1d9;padding:6px 16px;border-radius:20px;cursor:pointer;font-size:.85rem}
 .filters button.active,.filters button:hover{background:#1f6feb;border-color:#1f6feb;color:#fff}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(480px,100%),1fr));gap:20px}
+body.lock{overflow:hidden}
 .card{background:#161b22;border:1px solid #30363d;border-radius:12px;overflow:hidden}
 .card:hover{border-color:#58a6ff}
 .head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#0d1117;font-size:.85rem}
@@ -30,21 +31,141 @@ h1{text-align:center;font-size:1.6rem;margin-bottom:6px;color:#58a6ff}
 .badge{font-size:.75rem;padding:2px 10px;border-radius:10px;background:#1f3d2b;color:#7ee2a8}
 .badge.full{background:#3d2f1f;color:#f0b46b}
 .card img{width:100%;display:block;cursor:zoom-in;background:#0d1117}
-.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:9;flex-direction:column}
 .modal.open{display:flex}
-.modal img{max-width:95vw;max-height:88vh;border-radius:8px}
-.modal p{color:#c9d1d9}
+.stage{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;touch-action:none}
+.stage.zoomed{cursor:grab}
+.stage.dragging{cursor:grabbing}
+.stage img{max-width:95vw;max-height:calc(100vh - 70px);border-radius:6px;transform-origin:center center;user-select:none;-webkit-user-drag:none;will-change:transform}
+.stage img.anim{transition:transform .15s ease-out}
+.toolbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;background:#0d1117;border-top:1px solid #30363d;flex-wrap:wrap}
+.toolbar button{background:#21262d;border:1px solid #30363d;color:#c9d1d9;min-width:36px;height:32px;padding:0 10px;border-radius:6px;cursor:pointer;font-size:.9rem}
+.toolbar button:hover{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.toolbar .zoom{min-width:58px;text-align:center;color:#58a6ff;font-weight:600}
+.toolbar .title{color:#c9d1d9;font-size:.85rem;margin:0 12px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolbar .hint{color:#6e7681;font-size:.75rem}
 """
 
 _SCRIPT = """
+// ---- Yakınlaştırılabilir görüntüleyici ----
 const modal = document.getElementById('modal');
-document.querySelectorAll('.card img').forEach(img => img.addEventListener('click', () => {
-  modal.querySelector('img').src = img.src;
-  modal.querySelector('p').textContent = img.alt;
+const stage = modal.querySelector('.stage');
+const view = stage.querySelector('img');
+const zoomLabel = modal.querySelector('.zoom');
+const title = modal.querySelector('.title');
+const MIN = 1, MAX = 10;
+let s = 1, tx = 0, ty = 0, list = [], idx = 0;
+
+function apply(anim) {
+  view.classList.toggle('anim', !!anim);
+  view.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+  zoomLabel.textContent = Math.round(s * 100) + '%';
+  stage.classList.toggle('zoomed', s > 1);
+}
+function clampPan() {
+  // Resim kenarı ekranın ortasını geçecek kadar uzaklaşmasın.
+  const r = stage.getBoundingClientRect();
+  const mx = Math.max(0, (view.offsetWidth * s - r.width) / 2 + r.width * 0.25);
+  const my = Math.max(0, (view.offsetHeight * s - r.height) / 2 + r.height * 0.25);
+  tx = Math.min(mx, Math.max(-mx, tx));
+  ty = Math.min(my, Math.max(-my, ty));
+}
+// (cx, cy) ekran noktası sabit kalacak şekilde ölçeği değiştir.
+function zoomAt(ns, cx, cy, anim) {
+  ns = Math.min(MAX, Math.max(MIN, ns));
+  const r = stage.getBoundingClientRect();
+  const ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+  const px = (cx - ox - tx) / s, py = (cy - oy - ty) / s;
+  s = ns;
+  if (s === 1) { tx = 0; ty = 0; } else { tx = cx - ox - s * px; ty = cy - oy - s * py; clampPan(); }
+  apply(anim);
+}
+function zoomCenter(f) {
+  const r = stage.getBoundingClientRect();
+  zoomAt(s * f, r.left + r.width / 2, r.top + r.height / 2, true);
+}
+function reset() { s = 1; tx = 0; ty = 0; apply(true); }
+function show(i) {
+  idx = (i + list.length) % list.length;
+  view.src = list[idx].src;
+  title.textContent = list[idx].alt + `  (${idx + 1}/${list.length})`;
+  s = 1; tx = 0; ty = 0; apply(false);
+}
+function openAt(img) {
+  list = [...document.querySelectorAll('.card')].filter(c => c.style.display !== 'none')
+    .flatMap(c => [...c.querySelectorAll('img')]);
   modal.classList.add('open');
-}));
-modal.addEventListener('click', () => modal.classList.remove('open'));
-document.addEventListener('keydown', e => { if (e.key === 'Escape') modal.classList.remove('open'); });
+  document.body.classList.add('lock');
+  show(list.indexOf(img));
+}
+function close() { modal.classList.remove('open'); document.body.classList.remove('lock'); }
+
+document.querySelectorAll('.card img').forEach(img => img.addEventListener('click', () => openAt(img)));
+
+stage.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY, false);
+}, { passive: false });
+
+// Sürükleyerek kaydırma (fare ve dokunmatik), iki parmakla yakınlaştırma.
+const pts = new Map();
+let moved = false, last = null, pinch = null, downOnBackdrop = false;
+stage.addEventListener('pointerdown', e => {
+  downOnBackdrop = e.target === stage;  // capture sonrası hedef hep stage olur
+  stage.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  moved = false; last = { x: e.clientX, y: e.clientY };
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s };
+  }
+});
+stage.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2 && pinch) {
+    const [a, b] = [...pts.values()];
+    zoomAt(pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2, false);
+    moved = true; return;
+  }
+  const dx = e.clientX - last.x, dy = e.clientY - last.y;
+  if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+  last = { x: e.clientX, y: e.clientY };
+  if (s > 1) { stage.classList.add('dragging'); tx += dx; ty += dy; clampPan(); apply(false); }
+});
+function release(e) {
+  pts.delete(e.pointerId);
+  if (pts.size < 2) pinch = null;
+  stage.classList.remove('dragging');
+}
+stage.addEventListener('pointerup', e => {
+  release(e);
+  // Resmin dışına (boş alana) sürüklemeden tıklamak görüntüleyiciyi kapatır.
+  if (!moved && downOnBackdrop && s === 1) close();
+});
+stage.addEventListener('pointercancel', release);
+stage.addEventListener('dblclick', e => {
+  if (s > 1) reset(); else zoomAt(3, e.clientX, e.clientY, true);
+});
+
+modal.querySelector('[data-act=in]').addEventListener('click', () => zoomCenter(1.5));
+modal.querySelector('[data-act=out]').addEventListener('click', () => zoomCenter(1 / 1.5));
+modal.querySelector('[data-act=reset]').addEventListener('click', reset);
+modal.querySelector('[data-act=prev]').addEventListener('click', () => show(idx - 1));
+modal.querySelector('[data-act=next]').addEventListener('click', () => show(idx + 1));
+modal.querySelector('[data-act=close]').addEventListener('click', close);
+
+document.addEventListener('keydown', e => {
+  if (!modal.classList.contains('open')) return;
+  if (e.key === 'Escape') close();
+  else if (e.key === '+' || e.key === '=') zoomCenter(1.5);
+  else if (e.key === '-' || e.key === '_') zoomCenter(1 / 1.5);
+  else if (e.key === '0') reset();
+  else if (e.key === 'ArrowRight') show(idx + 1);
+  else if (e.key === 'ArrowLeft') show(idx - 1);
+});
+
+// ---- Kategori filtreleri ----
 document.querySelectorAll('.filters button').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('.filters button').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.card').forEach(c => {
@@ -107,7 +228,20 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
 </div>
 <div class="filters">{''.join(buttons)}</div>
 <div class="grid">{''.join(cards)}</div>
-<div class="modal" id="modal"><img alt=""><p></p></div>
+<div class="modal" id="modal">
+  <div class="stage"><img alt="" draggable="false"></div>
+  <div class="toolbar">
+    <button data-act="prev" title="Önceki (←)">&#8592;</button>
+    <button data-act="out" title="Uzaklaştır (-)">&#8722;</button>
+    <span class="zoom">100%</span>
+    <button data-act="in" title="Yakınlaştır (+)">+</button>
+    <button data-act="reset" title="Sığdır (0)">Sığdır</button>
+    <button data-act="next" title="Sonraki (→)">&#8594;</button>
+    <span class="title"></span>
+    <span class="hint">Tekerlek: yakınlaştır · Sürükle: kaydır · Çift tık: büyüt/sığdır · ESC: kapat</span>
+    <button data-act="close" title="Kapat (ESC)">&#10005;</button>
+  </div>
+</div>
 <script>{_SCRIPT}</script>
 </body>
 </html>
