@@ -1,0 +1,495 @@
+{
+ "belge_01_masa_dosya": {
+  "durum": "tam_kare",
+  "not": "Koyu dosya ve gölgeli masa, belge kadrajın küçük bir kısmı"
+ },
+ "belge_02_foto_studyo_notu": {
+  "durum": "tam_kare",
+  "not": "Granit zemin dokusu kenar kanıtını bastırıyor"
+ },
+ "belge_03_dilekce": {
+  "durum": "hatali",
+  "not": "El ve kol kağıdın kenarını kapatıyor",
+  "koseler": [
+   [
+    462,
+    218
+   ],
+   [
+    930,
+    358
+   ],
+   [
+    840,
+    578
+   ],
+   [
+    350,
+    400
+   ]
+  ]
+ },
+ "belge_04_komur_formu": {
+  "durum": "tam_kare",
+  "not": "Düz tarama, belge kareyi dolduruyor"
+ },
+ "bilet_01_shinkansen": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    171,
+    115
+   ],
+   [
+    1186,
+    119
+   ],
+   [
+    1207,
+    802
+   ],
+   [
+    183,
+    789
+   ]
+  ]
+ },
+ "bilet_02_jr_east": {
+  "durum": "hatali",
+  "not": "Düz taramada biletin renkli baskı bandı belge sanılıyor",
+  "beklenen": "tam_kare"
+ },
+ "bilet_03_otopark": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    597,
+    171
+   ],
+   [
+    913,
+    252
+   ],
+   [
+    849,
+    666
+   ],
+   [
+    589,
+    657
+   ]
+  ]
+ },
+ "bilet_04_brighton": {
+  "durum": "hatali",
+  "not": "Turuncu çerçeveli bilette iç beyaz panel seçiliyor",
+  "koseler": [
+   [
+    298,
+    272
+   ],
+   [
+    1024,
+    269
+   ],
+   [
+    1018,
+    723
+   ],
+   [
+    282,
+    710
+   ]
+  ]
+ },
+ "bilet_05_ubus": {
+  "durum": "tam_kare",
+  "not": "Küçük bilet elde, zemin yeşil ve bulanık"
+ },
+ "fatura_05_taisuco": {
+  "durum": "tam_kare",
+  "not": "Beyaz fiş beyaz duvar üzerinde, kenar kontrastı yok"
+ },
+ "fatura_06_globalmall": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    395,
+    42
+   ],
+   [
+    899,
+    0
+   ],
+   [
+    914,
+    2204
+   ],
+   [
+    417,
+    2193
+   ]
+  ]
+ },
+ "fatura_07_edom": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    395,
+    45
+   ],
+   [
+    918,
+    53
+   ],
+   [
+    918,
+    2218
+   ],
+   [
+    395,
+    2210
+   ]
+  ]
+ },
+ "fatura_08_starbucks": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    435,
+    137
+   ],
+   [
+    886,
+    130
+   ],
+   [
+    893,
+    2100
+   ],
+   [
+    321,
+    2108
+   ]
+  ]
+ },
+ "fatura_09_taipei101": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    387,
+    0
+   ],
+   [
+    922,
+    0
+   ],
+   [
+    922,
+    2181
+   ],
+   [
+    387,
+    2181
+   ]
+  ]
+ },
+ "gercek_01_cell_pic": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    301,
+    1222
+   ],
+   [
+    2621,
+    1186
+   ],
+   [
+    2957,
+    4374
+   ],
+   [
+    0,
+    4409
+   ]
+  ]
+ },
+ "gercek_02_chart": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    321,
+    228
+   ],
+   [
+    2921,
+    261
+   ],
+   [
+    3046,
+    2334
+   ],
+   [
+    201,
+    2361
+   ]
+  ]
+ },
+ "gercek_03_desk": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    98,
+    653
+   ],
+   [
+    1512,
+    403
+   ],
+   [
+    2317,
+    2089
+   ],
+   [
+    827,
+    2764
+   ]
+  ]
+ },
+ "gercek_04_dollar_bill": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    669,
+    876
+   ],
+   [
+    2731,
+    783
+   ],
+   [
+    2845,
+    1681
+   ],
+   [
+    588,
+    1730
+   ]
+  ]
+ },
+ "gercek_05_math_cheat_sheet": {
+  "durum": "tam_kare",
+  "not": "Kağıt kareyi dolduruyor"
+ },
+ "gercek_06_notepad": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    343,
+    332
+   ],
+   [
+    1980,
+    305
+   ],
+   [
+    2171,
+    3150
+   ],
+   [
+    136,
+    3150
+   ]
+  ]
+ },
+ "gercek_07_receipt": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    533,
+    979
+   ],
+   [
+    1583,
+    925
+   ],
+   [
+    1844,
+    2540
+   ],
+   [
+    664,
+    2709
+   ]
+  ]
+ },
+ "gercek_08_tax": {
+  "durum": "tam_kare",
+  "not": "Düz tarama, belge kareyi dolduruyor"
+ },
+ "makbuz_01_hk_seafood": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    21,
+    341
+   ],
+   [
+    1203,
+    341
+   ],
+   [
+    1194,
+    911
+   ],
+   [
+    71,
+    911
+   ]
+  ]
+ },
+ "makbuz_02_sham_shui": {
+  "durum": "tam_kare",
+  "not": "Elde tutulan bükülmüş makbuz"
+ },
+ "makbuz_03_banquet": {
+  "durum": "tam_kare",
+  "not": "Beyaz fiş beyaz örtü üzerinde, üst üste iki kağıt"
+ },
+ "makbuz_04_vienna_market": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    424,
+    142
+   ],
+   [
+    930,
+    119
+   ],
+   [
+    947,
+    1596
+   ],
+   [
+    364,
+    1590
+   ]
+  ]
+ },
+ "makbuz_05_atis_poligonu": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    137,
+    105
+   ],
+   [
+    1069,
+    124
+   ],
+   [
+    1065,
+    727
+   ],
+   [
+    141,
+    766
+   ]
+  ]
+ },
+ "makbuz_06_muze_bileti": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    147,
+    0
+   ],
+   [
+    788,
+    0
+   ],
+   [
+    986,
+    1401
+   ],
+   [
+    224,
+    1492
+   ]
+  ]
+ },
+ "makbuz_07_bca_pos": {
+  "durum": "tam_kare",
+  "not": "Kıvrık kenarlı fiş, düz kenar bulunamıyor"
+ },
+ "makbuz_08_alec_rose": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    122,
+    290
+   ],
+   [
+    1192,
+    304
+   ],
+   [
+    1151,
+    1804
+   ],
+   [
+    122,
+    1840
+   ]
+  ]
+ },
+ "makbuz_09_anchal": {
+  "durum": "hatali",
+  "not": "Uzun yırtık makbuz katlanma çizgisinden bölünüyor",
+  "koseler": [
+   [
+    40,
+    38
+   ],
+   [
+    1277,
+    40
+   ],
+   [
+    1277,
+    439
+   ],
+   [
+    0,
+    420
+   ]
+  ]
+ },
+ "makbuz_10_costco": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    73,
+    0
+   ],
+   [
+    1203,
+    60
+   ],
+   [
+    1173,
+    956
+   ],
+   [
+    68,
+    900
+   ]
+  ]
+ },
+ "makbuz_11_tren_fisi": {
+  "durum": "tam_kare",
+  "not": "Elde tutulan kıvrık fiş, pencere arka planı"
+ }
+}
