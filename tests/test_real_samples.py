@@ -1,0 +1,59 @@
+"""Gerçek fotoğraflar üzerinde regresyon testi.
+
+Gerçek örnek görseller lisans nedeniyle depoya eklenmez; ``data/samples``
+klasöründe bulunmayan görseller atlanır. ``expected_corners.json`` her görsel
+için gözle doğrulanmış sonucu tutar:
+
+- ``dogru``: belge sınırı doğru bulunur; köşeler kayıtlı dörtgenle örtüşmelidir.
+- ``tam_kare``: güvenilir kenar yoktur, sistem tam kareye düşmelidir.
+- ``hatali``: bilinen sınırlama; test beklenen hata olarak işaretlenir.
+"""
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytest
+
+from src.detector import DocumentDetector
+
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLES = ROOT / "data" / "samples"
+EXPECTED = json.loads((Path(__file__).parent / "expected_corners.json").read_text(encoding="utf-8"))
+
+
+def _find(stem: str) -> Path | None:
+    hits = sorted(SAMPLES.glob(stem + ".*"))
+    return hits[0] if hits else None
+
+
+def _iou(a, b, shape) -> float:
+    ma, mb = np.zeros(shape, np.uint8), np.zeros(shape, np.uint8)
+    cv2.fillPoly(ma, [np.int32(a)], 1)
+    cv2.fillPoly(mb, [np.int32(b)], 1)
+    return float(np.logical_and(ma, mb).sum() / max(np.logical_or(ma, mb).sum(), 1))
+
+
+def _params():
+    for stem, info in sorted(EXPECTED.items()):
+        marks = [pytest.mark.xfail(reason=info.get("not", ""), strict=False)] if info["durum"] == "hatali" else []
+        yield pytest.param(stem, info, id=stem, marks=marks)
+
+
+@pytest.fixture(scope="module")
+def detector():
+    return DocumentDetector()
+
+
+@pytest.mark.parametrize("stem,info", list(_params()))
+def test_real_sample(detector, stem, info):
+    path = _find(stem)
+    if path is None:
+        pytest.skip(f"{stem} yerelde yok (gerçek görseller depoda tutulmaz)")
+    img = cv2.imread(str(path))
+    result = detector.detect(img)
+    if info["durum"] == "tam_kare" or info.get("beklenen") == "tam_kare":
+        assert result["fallback_used"]
+    else:
+        assert not result["fallback_used"]
+        assert _iou(result["corners"], info["koseler"], img.shape[:2]) > 0.85
