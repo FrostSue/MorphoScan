@@ -329,7 +329,7 @@ class DocumentDetector:
         center = quad.mean(axis=0)
 
         tol = 0.02 * max(w, h)
-        supports, border_sides = [], 0
+        supports, border_sides, outside = [], 0, []
         for i in range(4):
             p, q = quad[i], quad[(i + 1) % 4]
             if self._on_border(p, q, w, h, tol):
@@ -337,9 +337,33 @@ class DocumentDetector:
                 supports.append(0.4 * self._border_continuity(lab, paper, p, q, center))
             else:
                 supports.append(self._side_support(ctx, paper, p, q, center, coarse))
+                outside.append(self._outside_lightness(lab, p, q, center))
         if border_sides >= 3:
             return -1.0
-        return 0.6 * float(np.mean(supports)) + 0.25 * float(np.min(supports)) + 0.15 * np.sqrt(area_ratio)
+        score = 0.6 * float(np.mean(supports)) + 0.25 * float(np.min(supports)) + 0.15 * np.sqrt(area_ratio)
+
+        # Kağıt, üzerinde durduğu zeminden neredeyse her zaman açıktır. İçi
+        # dışından belirgin biçimde koyu olan dörtgen (perde, koyu dosya, ahşap
+        # masa) kağıt değil, kağıdın çevresindeki bir bölgedir. Renkli kağıtlar
+        # (pembe makbuz) beyaz örtüden biraz koyu olabildiği için ceza ancak
+        # büyük farkta ve içi gerçekten koyuysa başlar.
+        if outside:
+            darker = float(np.median(np.concatenate(outside))) - float(paper[0])
+            if darker > 10.0:
+                score *= float(np.clip(1.0 - (darker - 30.0) / 50.0, 0.4, 1.0))
+                score *= float(np.clip((paper[0] - 60.0) / 60.0, 0.4, 1.0))
+        return score
+
+    def _outside_lightness(
+        self, lab: np.ndarray, p: np.ndarray, q: np.ndarray, center: np.ndarray
+    ) -> np.ndarray:
+        """Kenarın hemen dışındaki şeridin L (aydınlık) değerleri."""
+        length = float(np.linalg.norm(q - p))
+        pts = p + (q - p) * np.linspace(0.1, 0.9, max(int(length / 8), 6))[:, None]
+        normal = np.array([-(q[1] - p[1]), q[0] - p[0]], dtype=np.float32) / max(length, 1e-6)
+        if np.dot(center - (p + q) / 2, normal) < 0:
+            normal = -normal
+        return np.concatenate([self._sample(lab, pts - normal * off)[:, 0] for off in (8.0, 14.0)])
 
     def _sits_on_paper(self, inner: np.ndarray, outer: np.ndarray, lab: np.ndarray) -> bool:
         """İç dörtgen, dış dörtgenin kağıt yüzeyi üzerine basılmış bir blok mu?
@@ -361,11 +385,18 @@ class DocumentDetector:
         if len(ring) < 20:
             return False
         colors = self._sample(lab, ring)
+        inner_colors = self._sample(lab, grid_of(inner, 15, 0.1))
+        # Halkanın çoğu iç dörtgenle aynı kağıt rengindeyse iç dörtgen kağıdın
+        # bir parçasıdır (katlanma çizgisinde veya barkod şeridinde kesilmiş
+        # yarım belge). Halkada barkod/QR blokları kaldığından oran düşük tutulur;
+        # renk eşiği ise sıkıdır: kağıda benzeyen soluk duvar bu testi geçemez.
+        inner_paper = np.median(inner_colors, axis=0)
+        if float(np.mean(np.linalg.norm(colors - inner_paper, axis=1) < 10.0)) >= 0.3:
+            return True
         paper = np.median(colors, axis=0)
         if float(np.mean(np.linalg.norm(colors - paper, axis=1) < 20.0)) < 0.8:
             return False
-        inner_l = float(np.median(self._sample(lab, grid_of(inner, 15, 0.1))[:, 0]))
-        return paper[0] >= inner_l + 15.0
+        return paper[0] >= float(np.median(inner_colors[:, 0])) + 15.0
 
     # ------------------------------------------------------------------
     # Genel API
@@ -405,8 +436,8 @@ class DocumentDetector:
                 poly = qd.reshape(-1, 1, 2)
                 if s < 0.7 * best_score or cv2.contourArea(poly) <= inner_area * 1.15:
                     continue
-                if all(cv2.pointPolygonTest(poly, (float(x), float(y)), True) >= -3
-                       for x, y in inner_quad) and self._sits_on_paper(inner_quad, qd, ctx["lab"]):
+                overlap, _ = cv2.intersectConvexConvex(inner_quad.reshape(-1, 1, 2), poly)
+                if overlap >= 0.9 * inner_area and self._sits_on_paper(inner_quad, qd, ctx["lab"]):
                     outer.append((s, qd))
             if outer:
                 best_quad = max(outer, key=lambda x: x[0])[1]
