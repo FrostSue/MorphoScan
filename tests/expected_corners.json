@@ -31,7 +31,8 @@
  },
  "belge_04_komur_formu": {
   "durum": "tam_kare",
-  "not": "Düz tarama, belge kareyi dolduruyor"
+  "not": "Düz tarama, belge kareyi dolduruyor",
+  "dogru_sonuc": true
  },
  "bilet_01_shinkansen": {
   "durum": "dogru",
@@ -280,7 +281,8 @@
  },
  "gercek_05_math_cheat_sheet": {
   "durum": "tam_kare",
-  "not": "Kağıt kareyi dolduruyor"
+  "not": "Kağıt kareyi dolduruyor",
+  "dogru_sonuc": true
  },
  "gercek_06_notepad": {
   "durum": "dogru",
@@ -326,7 +328,8 @@
  },
  "gercek_08_tax": {
   "durum": "tam_kare",
-  "not": "Düz tarama, belge kareyi dolduruyor"
+  "not": "Düz tarama, belge kareyi dolduruyor",
+  "dogru_sonuc": true
  },
  "makbuz_01_hk_seafood": {
   "durum": "dogru",
@@ -491,5 +494,110 @@
  "makbuz_11_tren_fisi": {
   "durum": "tam_kare",
   "not": "Elde tutulan kıvrık fiş, pencere arka planı"
+ },
+ "ornek_belge_01": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    104,
+    120
+   ],
+   [
+    544,
+    164
+   ],
+   [
+    516,
+    800
+   ],
+   [
+    100,
+    777
+   ]
+  ]
+ },
+ "ornek_belge_02": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    194,
+    110
+   ],
+   [
+    626,
+    174
+   ],
+   [
+    476,
+    794
+   ],
+   [
+    44,
+    692
+   ]
+  ]
+ },
+ "ornek_belge_03": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    90,
+    170
+   ],
+   [
+    566,
+    126
+   ],
+   [
+    630,
+    741
+   ],
+   [
+    180,
+    794
+   ]
+  ]
+ },
+ "ornek_belge_04": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    112,
+    159
+   ],
+   [
+    506,
+    110
+   ],
+   [
+    582,
+    688
+   ],
+   [
+    160,
+    728
+   ]
+  ]
+ },
+ "ornek_belge_05": {
+  "durum": "dogru",
+  "koseler": [
+   [
+    36,
+    202
+   ],
+   [
+    490,
+    110
+   ],
+   [
+    594,
+    723
+   ],
+   [
+    162,
+    777
+   ]
+  ]
  }
 }
