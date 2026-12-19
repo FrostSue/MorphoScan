@@ -153,6 +153,10 @@ MorphoScan/
 │   ├── test_utils.py        # Köşe sıralama ve yeniden boyutlandırma
 │   ├── test_real_samples.py # Gerçek fotoğraflarda regresyon testi
 │   └── expected_corners.json# Gözle doğrulanmış beklenen sonuçlar
+├── scripts/
+│   └── sonuc_grafigi.py     # Beklenen sonuçlardan doğruluk grafiği üretir
+├── docs/
+│   └── sonuc_grafigi.png    # README'deki doğruluk grafiği
 ├── data/
 │   └── samples/             # Test görüntüleri (depoya eklenmez, aşağıya bakın)
 └── outputs/                 # İşlenmiş taramalar ve gösterge paneli görüntüleri
@@ -244,7 +248,15 @@ Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez
 
 ## Test Sonuçları ve Bilinen Sınırlamalar
 
-Sistem 38 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 33 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Görüntü başına ortalama süre yaklaşık 0,45 saniyedir.
+Sistem 38 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 33 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Görüntü başına ortalama süre yaklaşık 0,5 saniyedir.
+
+![MorphoScan doğruluk grafiği: 38 görüntünün 26'sında (%68) doğru sonuç, 34'ünde (%89) yanlış kırpma yok](docs/sonuc_grafigi.png)
+
+- **Doğru sonuç oranı %68 (26/38):** Belge sınırı doğru bulunan 23 görüntü ile kareyi zaten dolduran 3 düz tarama.
+- **Yanlış kırpmama oranı %89 (34/38):** Sistem emin olmadığında fotoğrafı kırpmak yerine tam kare kullanır. Bu durumda belge kaybolmaz ama zemin de çıktıda kalır.
+- **Kategori farkı:** Düz zemin üzerindeki belge fotoğrafları ve sentetik belgeler %100 doğru işlenir. Elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
+
+Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.json` dosyasından üretilir ve sonuçlar değiştikçe `python scripts/sonuc_grafigi.py` komutuyla güncellenir.
 
 | Sonuç | Görüntü | Açıklama |
 |---|---|---|
