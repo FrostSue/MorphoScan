@@ -500,18 +500,27 @@ class DocumentDetector:
             best_score, best_quad = max(scored, key=lambda x: x[0])
             # Belge içindeki bloklar (reklam, tablo, logo) da güçlü dörtgenlerdir;
             # en iyi adayı kapsayan ve yakın puanlı daha büyük aday belgenin dış sınırıdır.
-            inner_quad = best_quad
-            inner_area = cv2.contourArea(inner_quad.reshape(-1, 1, 2))
-            outer = []
-            for s, qd in scored:
-                poly = qd.reshape(-1, 1, 2)
-                if s < 0.7 * best_score or cv2.contourArea(poly) <= inner_area * 1.15:
-                    continue
-                overlap, _ = cv2.intersectConvexConvex(inner_quad.reshape(-1, 1, 2), poly)
-                if overlap >= 0.9 * inner_area and self._sits_on_paper(inner_quad, qd, ctx["lab"]):
-                    outer.append((s, qd))
-            if outer:
-                best_quad = max(outer, key=lambda x: x[0])[1]
+            # Kural adım adım tekrarlanır: birkaç kez katlanmış uzun bir makbuzda her
+            # katlanma çizgisi ayrı bir kenar gibi göründüğünden dış sınıra tek adımda varılamaz.
+            # İlk adımdan sonra dış aday tek başına da belge sayılacak puanda olmalıdır.
+            inner_quad, inner_score = best_quad, best_score
+            for step in range(3):
+                min_score = 0.7 * inner_score
+                if step:
+                    min_score = max(min_score, self.full_frame_score)
+                inner_area = cv2.contourArea(inner_quad.reshape(-1, 1, 2))
+                outer = []
+                for s, qd in scored:
+                    poly = qd.reshape(-1, 1, 2)
+                    if s < min_score or cv2.contourArea(poly) <= inner_area * 1.15:
+                        continue
+                    overlap, _ = cv2.intersectConvexConvex(inner_quad.reshape(-1, 1, 2), poly)
+                    if overlap >= 0.9 * inner_area and self._sits_on_paper(inner_quad, qd, ctx["lab"]):
+                        outer.append((s, qd))
+                if not outer:
+                    break
+                inner_score, inner_quad = max(outer, key=lambda x: x[0])
+            best_quad = inner_quad
 
         full_frame = best_quad is None or best_score < self.full_frame_score
         if full_frame:
