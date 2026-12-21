@@ -4,7 +4,9 @@ Gerçek örnek görseller lisans nedeniyle depoya eklenmez; ``data/samples``
 klasöründe bulunmayan görseller atlanır. ``expected_corners.json`` her görsel
 için gözle doğrulanmış sonucu tutar:
 
-- ``dogru``: belge sınırı doğru bulunur; köşeler kayıtlı dörtgenle örtüşmelidir.
+- ``dogru``: belge sınırı doğru bulunur; köşeler kayıtlı dörtgenle örtüşmeli ve
+  hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Belge kareyi
+  doldurduğunda yamuk bir sonuç bile yüksek örtüşme verdiğinden köşe kontrolü gereklidir.
 - ``tam_kare``: güvenilir kenar yoktur, sistem tam kareye düşmelidir.
 - ``hatali``: bilinen sınırlama; test beklenen hata olarak işaretlenir.
 """
@@ -57,3 +59,5 @@ def test_real_sample(detector, stem, info):
     else:
         assert not result["fallback_used"]
         assert _iou(result["corners"], info["koseler"], img.shape[:2]) > 0.85
+        shift = np.linalg.norm(result["corners"] - np.float32(info["koseler"]), axis=1).max()
+        assert shift < 0.03 * np.hypot(*img.shape[:2])
