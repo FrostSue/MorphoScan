@@ -68,8 +68,8 @@ def main() -> None:
     fig.text(0.04, 0.955, f"%{100 * correct / total:.0f} doğru sonuç", fontsize=24,
              fontweight="bold", color=INK, va="top")
     fig.text(0.04, 0.885,
-             f"{total} görüntünün {correct} tanesinde belge doğru işlendi  ·  "
-             f"{no_bad_crop} tanesinde (%{100 * no_bad_crop / total:.0f}) belge yanlış kırpılmadı",
+             f"{total} görüntü:  {correct} doğru  ·  {overall['tam_eksik']} kırpılmadan bırakıldı, "
+             f"belge kaybı yok  ·  {overall['hatali']} yanlış kırpıldı",
              fontsize=10.5, color=INK_2, va="top")
 
     # Genel dağılım: tek %100 yığılmış çubuk.
