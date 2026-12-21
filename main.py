@@ -19,14 +19,11 @@ Kullanım Örnekleri:
   python main.py --image belge.jpg --mode color
   python main.py --batch data/samples/
   python main.py --batch data/samples/ --mode color
-  python main.py --webcam
-  python main.py --webcam --mode color
   python main.py --generate-samples
         """,
     )
     p.add_argument("--image", type=str, help="Tek bir görüntü dosyasının yolu")
     p.add_argument("--batch", type=str, help="Toplu işlem için klasör yolu")
-    p.add_argument("--webcam", action="store_true", help="Canlı kamera modunu başlat")
     p.add_argument(
         "--mode",
         choices=["bw", "color"],
@@ -94,11 +91,6 @@ def main() -> None:
         print(f"[✓] {len(paths)} örnek belge üretildi:")
         for p in paths:
             print(f"    {p}")
-        return
-
-    if args.webcam:
-        viz = PipelineVisualizer(output_dir=args.output_dir)
-        viz.run_webcam(mode=args.mode)
         return
 
     if args.image:
