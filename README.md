@@ -13,7 +13,7 @@
 
 ## Proje Özeti
 
-MorphoScan, derin öğrenme veya OCR çerçevesi kullanmadan, yalnızca klasik dijital görüntü işleme teknikleriyle telefonla çekilmiş eğik, gölgeli belge fotoğraflarını bulur, perspektifini düzeltir ve tarayıcı çıktısına benzeyen düz, temiz bir görüntüye dönüştürür.
+MorphoScan, derin öğrenme veya OCR çerçevesi kullanmadan, yalnızca klasik dijital görüntü işleme teknikleriyle çalışır. Telefonla çekilmiş eğik ve gölgeli bir fotoğraftaki belgeyi bulur, perspektifini düzeltir ve tarayıcı çıktısına benzeyen düz, temiz bir görüntüye dönüştürür.
 
 **Temel Sorun:** Akıllı telefonla çekilen belge fotoğraflarında şu üç sorun aynı anda ortaya çıkabilir:
 1. Belge eğik veya perspektif bozukluğu içerebilir.
@@ -26,16 +26,26 @@ MorphoScan bu üç sorunu **Morfolojik Kapama**, **LAB renk uzayında aday dört
 
 ## Günlük Hayatta Hangi Problemi Çözüyor?
 
-Kağıt hâlâ her yerde: market fişi, fatura, makbuz, bilet, dilekçe, el yazısı not. Bunları saklamak veya birine iletmek gerektiğinde çoğu kişi telefonla fotoğraf çeker. Ortaya çıkan görüntü ise eğik, gölgeli, arkasında masa veya el görünen ve okunması zor bir fotoğraftır.
+Fiş, fatura, dilekçe veya ders notu göndermemiz gerektiğinde çoğumuzun elinin altında tarayıcı değil, telefon olur. Telefonla çekilen fotoğrafta ise kağıt eğik durur, üzerine elin gölgesi düşer, arkada masa görünür. MorphoScan bu fotoğrafı tek komutla düz ve okunaklı bir sayfaya çevirir:
 
-| Durum | Sorun | MorphoScan ne yapar? |
+| Telefon fotoğrafı | MorphoScan çıktısı |
+|:---:|:---:|
+| <img src="docs/ornek_once.jpg" height="460" alt="Koyu masada duran, buruşuk ve üzerine gölge düşmüş market fişi"> | <img src="docs/ornek_sonra.png" height="460" alt="Aynı fişin düzleştirilmiş, gölgesiz siyah-beyaz taraması"> |
+
+Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış, gölge silinmiş, yazılar okunaklı kalmış.
+
+**Örnek kullanım:** Ay sonunda masraf bildirecek biri, biriken fişlerin fotoğraflarını tek klasöre koyar ve `python main.py --batch fisler/` komutunu çalıştırır. Her fiş için ayrı bir tarama ve hepsini orijinaliyle yan yana gösteren bir galeri oluşur. Çoğu fişte elle kırpma gerekmez; sistemin sınırından emin olamadıkları kırpılmadan bırakılır ve galeride "Tam kare" etiketiyle görünür.
+
+| Durum | Fotoğraftaki sorun | MorphoScan ne sağlar? |
 |---|---|---|
-| Masraf / harcama bildirimi | Muhasebe fişin okunaklı, düz bir kopyasını ister; masanın ve elin göründüğü eğik fotoğraf kabul edilmez. | Fişi bulur, düzleştirir ve yalnızca kağıdı içeren siyah-beyaz bir tarama üretir. |
-| Garanti ve iade | Termal fişler birkaç ay içinde solar; fiş kaybolunca garanti hakkı da kaybolur. | Fiş solmadan önce kontrastı yüksek bir kopyası arşivlenir. |
-| Resmi başvurular | Okul, kurum veya banka başvurularında belge "taranmış" olarak istenir, tarayıcı ise çoğu evde yoktur. | Telefon fotoğrafı tarayıcı çıktısına benzer bir sayfaya dönüştürülür. |
-| Ders notu ve el yazısı | Tahta veya defter fotoğrafları gölgeli ve eğik çıkar, yazdırınca griye boğulur. | Gölge, kağıt arka planı kestirilerek silinir; yazı siyah, kağıt beyaz kalır. |
-| Gizlilik | Kimlik bilgisi içeren belgeleri bulut tabanlı tarama uygulamalarına yüklemek istenmeyebilir. | Her şey yerel bilgisayarda, internet bağlantısı olmadan çalışır. |
-| Zayıf donanım | Derin öğrenme modelleri GPU ve büyük model dosyaları ister. | Yalnızca OpenCV ve NumPy ile, sıradan bir bilgisayarda görüntü başına yaklaşık yarım saniyede çalışır. |
+| Masraf bildirimi | Fiş eğik ve gölgeli, masa ve el de karede | Yalnızca fişi içeren, düz ve okunaklı bir kopya |
+| Garanti ve iade | Termal fişlerin yazısı zamanla solar | Fiş hâlâ okunurken alınmış, kontrastı yüksek bir yedek |
+| Başvuru ve dilekçe | "Taranmış belge" istenir, evde tarayıcı yoktur | Tarayıcı çıktısına benzeyen, zeminsiz bir sayfa |
+| Ders notu ve el yazısı | Gölgeli defter fotoğrafı yazdırılınca griye boğulur | Beyaz kağıt üzerinde siyah yazı |
+| Kişisel bilgi içeren belge | Belgeyi bulut tabanlı bir uygulamaya yüklemek istenmeyebilir | İnternet bağlantısı kullanmadan, tamamen kendi bilgisayarında işleme |
+| Sıradan bilgisayar | Derin öğrenme modelleri büyük dosyalar ve çoğu zaman GPU ister | GPU ve model dosyası olmadan, görüntü başına yaklaşık bir saniye veya daha kısa süre |
+
+**Ne yapmaz?** Yazıyı metne çevirmez (OCR yoktur) ve PDF üretmez; çıktı PNG veya JPG görüntüdür. Taranan kopya, belgenin aslının yerine geçmez. Zorlandığı fotoğraflar [bilinen sınırlamalar](#bilinen-sınırlamalar) bölümünde açıkça listelenmiştir.
 
 ---
 
@@ -59,7 +69,7 @@ Kağıt hâlâ her yerde: market fişi, fatura, makbuz, bilet, dilekçe, el yaz�
 
 Bir belge görüntüsünde satırlar, karakterler, tablolar ve logolar kenar dedektörlerini yanıltır; algoritma gerçek kağıt sınırı yerine iç çizgileri köşe olarak seçer.
 
-**Çözüm:** Görüntü 600 piksele küçültülür ve renkli görüntüye eliptik `15×15` yapısal öğe ile iki kez `MORPH_CLOSE` uygulanır. Koyu ve yapısal öğeden küçük her şey (karakterler, ince çizgiler) silinir; kağıt tek renkli düz bir yüzeye, kenarları ise keskin sınırlara dönüşür. Sonraki tüm adımlar bu kapanmış görüntü üzerinde çalışır.
+**Çözüm:** Görüntü 600 piksele küçültülür ve renkli görüntüye eliptik `15×15` yapısal öğe ile iki kez `MORPH_CLOSE` uygulanır. Koyu ve yapısal öğeden küçük her şey (karakterler, ince çizgiler) silinir; kağıt tek renkli düz bir yüzeye, kenarları ise keskin sınırlara dönüşür. Adayların büyük bölümü bu kapanmış görüntüden üretilir ve bütün adaylar bu görüntü üzerinde puanlanır. Perspektif düzeltme ise ayrıntı kaybolmasın diye orijinal fotoğrafa uygulanır.
 
 ### 2. Üç Kaynaktan Aday Dörtgen Üretimi
 
@@ -85,6 +95,8 @@ Görüntü sınırına dayanan kenarlar ancak kağıt rengi gerçekten kadrajın
 - **Kağıt zeminden açıktır:** İçi, dışındaki şeritten belirgin biçimde koyu olan dörtgenin puanı düşürülür. Böylece kağıdın yanındaki perde, koyu dosya veya ahşap masa "belge" seçilmez. Renkli kağıtlar (ör. beyaz örtü üzerindeki pembe makbuz) cezaya takılmasın diye ceza yalnızca büyük farkta başlar.
 - **Baskı bloğu değil, dış sınır:** Belge içindeki reklam, tablo ve logo blokları da güçlü dörtgenler oluşturur. En iyi adayı kapsayan, yakın puanlı ve **iç bloktan belirgin şekilde açık, tek tip kağıt halkası** olan aday belgenin dış sınırı kabul edilir.
 - **Yarım kağıt değil, tüm sayfa:** Seçilen dörtgeni çevreleyen halkanın önemli bir kısmı iç bölgeyle aynı kağıt rengindeyse, katlanma çizgisinde veya barkod şeridinde bölünmüş yarım bir belge seçilmiştir; kapsayan büyük aday tercih edilir. Kural en fazla üç adım tekrarlanır, böylece birkaç yerden katlanmış uzun bir makbuzun dış sınırına bölme bölme ulaşılır. İlk adımdan sonraki her dış aday tek başına da güven eşiğini geçmelidir.
+
+**Güven skoru:** Dört kenarın puanı tek bir sayıda birleştirilir: `0,60 × kenarların ortalaması + 0,25 × en zayıf kenar + 0,15 × √(alan oranı)`. En zayıf kenarın ayrıca sayılması, üç kenarı sağlam ama dördüncüsü uydurma olan dörtgenleri geriye iter. En iyi adayın skoru 0,45'in altında kalırsa fotoğraf kırpılmaz. Skor bir olasılık değildir: 0,80, "%80 ihtimalle doğru" anlamına gelmez.
 
 Hiçbir aday yeterince güçlü değilse belge kadrajı dolduruyordur (düz tarama) ya da sınırı güvenilir biçimde bulunamamıştır; bu durumda fotoğraf yanlış kırpılmaz, tam kare kullanılır.
 
@@ -124,7 +136,7 @@ Ham Fotoğraf
                │ düzeltilmiş belge
                ▼
 ┌──────────────────────────────────────────┐
-│  Aşama 3 — visualizer.py                 │
+│  Aşama 3 — visualizer.py, gallery.py     │
 │  • Taramayı outputs/taramalar'a kaydeder │
 │  • İsteğe bağlı (--panel) 2×3 işlem      │
 │    paneli: outputs/paneller              │
@@ -157,10 +169,12 @@ MorphoScan/
 │   ├── test_enhancer.py     # Perspektif düzeltme ve gölge temizleme
 │   ├── test_utils.py        # Dosya okuma/yazma, köşe sıralama, örnek üretici
 │   ├── test_real_samples.py # Gerçek fotoğraflarda regresyon testi
-│   └── expected_corners.json# Gözle doğrulanmış beklenen sonuçlar
+│   └── expected_corners.json # Gözle doğrulanmış beklenen sonuçlar
 ├── scripts/
 │   └── sonuc_grafigi.py     # Beklenen sonuçlardan doğruluk grafiği üretir
 ├── docs/
+│   ├── ornek_once.jpg       # README'deki örnek fotoğraf
+│   ├── ornek_sonra.png      # Aynı fotoğrafın tarama çıktısı
 │   └── sonuc_grafigi.png    # README'deki doğruluk grafiği
 ├── data/
 │   └── samples/             # Test görüntüleri (depoya eklenmez, aşağıya bakın)
@@ -247,15 +261,17 @@ python -m pytest tests -v
 - **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk dosyalar ve ad çakışmaları denetlenir.
 - **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` dosyasındaki gözle doğrulanmış sonuçlarla karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
 
-Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır.
+Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır. README'deki market fişi bunlardan biridir ve kamu malıdır: [Grocery Store Receipt in Vienna](https://commons.wikimedia.org/wiki/File:Grocery_Store_Receipt_in_Vienna.jpg), Grandmaster Huon.
 
 ---
 
 ## Test Sonuçları ve Bilinen Sınırlamalar
 
-Sistem 39 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 34 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Görüntü başına ortalama süre yaklaşık 0,6 saniyedir (işlem paneli üretilirse yaklaşık 1,5 saniye).
+Sistem 39 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 34 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Geliştirme bilgisayarında görüntü başına ortalama süre 0,6-0,8 saniyedir; işlem paneli buna yaklaşık 1 saniye ekler.
 
 Doğruluk oranı **yalnızca 34 gerçek fotoğraftan** hesaplanır. Sentetik belgeler düz zemin ve temiz kenarlarla üretildiği için kolaydır; orana katılsalar sonucu olduğundan iyi gösterirler. Bu yüzden grafikte ayrı bir satırda gösterilirler.
+
+Bu fotoğrafların bir bölümü geliştirme sırasında hataları bulup düzeltmek için de kullanılmıştır. Oran bu nedenle bağımsız bir test kümesinin sonucu değildir; sistemin hiç görmediği fotoğraflarda daha düşük çıkabilir.
 
 ![MorphoScan doğruluk grafiği: 34 gerçek fotoğrafın 24'ünde (%71) doğru sonuç, 7'si kırpılmadan bırakıldı, 3'ü yanlış kırpıldı](docs/sonuc_grafigi.png)
 
@@ -267,7 +283,7 @@ Her fotoğrafın sonucu üç gruptan birine girer:
 
 Kısacası sistem işini gerçek fotoğrafların %71'inde tam yapar ve %91'inde (24 + 7 = 31 fotoğraf) belgeye zarar vermez. Bir sınavla kıyaslanırsa 34 sorunun 24'ü doğru, 7'si boş, 3'ü yanlış. 5 sentetik belgenin 4'ü doğru işlenir; birinde sayfayı bölen belirgin gölge kağıt kenarı sanılır.
 
-- **Kategori farkı:** Düz zemin üzerindeki belge fotoğrafları %100 doğru işlenir. Elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
+Kategoriler arasında belirgin fark vardır: belge fotoğraflarının 8'i de doğru işlenirken elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
 
 Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.json` dosyasından üretilir ve sonuçlar değiştikçe `python scripts/sonuc_grafigi.py` komutuyla güncellenir.
 
@@ -277,6 +293,22 @@ Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.js
 | Tam kare, doğru sonuç | 3 | 0 | Düz taramalar ve kareyi dolduran sayfalar |
 | Tam kare, sınır bulunamadı | 7 | 0 | Belge kırpılmaz ama zemin de çıktıda kalır |
 | Yanlış bölge | 3 | 1 | Aşağıdaki sınırlamalar |
+
+### Neden Üç Aday Kaynağı?
+
+Aynı 34 fotoğraf, derslerde sık anlatılan basit yöntemle (Canny kenarları → en büyük 4 köşeli kontur, aynı en küçük alan sınırıyla) ve kaynaklar tek tek açılarak da işlenmiştir:
+
+| Yöntem | Doğru | Kırpılmadan bırakılan | Yanlış kırpılan |
+|---|---|---|---|
+| Canny + en büyük 4 köşeli kontur | 10 | 22 | 2 |
+| Yalnızca kenar adayları | 13 | 17 | 4 |
+| Yalnızca bölge adayları | 16 | 12 | 6 |
+| Yalnızca doğru adayları | 18 | 10 | 6 |
+| **Üç kaynak birlikte (MorphoScan)** | **24** | **7** | **3** |
+
+Her kaynak farklı fotoğraflarda başarılı olur; birlikte kullanıldıklarında hem doğru sonuç artar hem de tek kaynağa göre yanlış kırpma azalır. Basit yöntem az yanlış yapar, çünkü 34 fotoğrafın 22'sinde kırpacak bir belge sınırı bulamaz.
+
+### Bilinen Sınırlamalar
 
 Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
 
