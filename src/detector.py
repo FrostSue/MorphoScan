@@ -86,7 +86,6 @@ class DocumentDetector:
         hsv = cv2.cvtColor(closed, cv2.COLOR_BGR2HSV)
         channels = [cv2.cvtColor(closed, cv2.COLOR_BGR2GRAY), closed_lab[:, :, 1],
                     closed_lab[:, :, 2], hsv[:, :, 1]]
-        edge_union = np.zeros(closed.shape[:2], np.uint8)
         cands = []
         runs = [(ch, self.canny_low, self.canny_high) for ch in channels]
         runs.append((channels[0], self.canny_low // 2, self.canny_high // 2))
@@ -94,13 +93,12 @@ class DocumentDetector:
             blurred = cv2.GaussianBlur(ch, (5, 5), 0)
             edges = cv2.Canny(blurred, lo, hi)
             edges = cv2.dilate(edges, np.ones((3, 3), np.uint8), iterations=1)
-            edge_union = cv2.bitwise_or(edge_union, edges)
             contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
             for cnt in sorted(contours, key=cv2.contourArea, reverse=True)[:5]:
                 if cv2.contourArea(cv2.convexHull(cnt)) < area * self.min_area_ratio:
                     continue
                 cands.extend(self._quads_from_contour(cnt))
-        return cands, edge_union
+        return cands
 
     @staticmethod
     def _intersect(l1: tuple, l2: tuple) -> np.ndarray | None:
@@ -411,8 +409,8 @@ class DocumentDetector:
         closed_lab = cv2.cvtColor(closed, cv2.COLOR_BGR2LAB)
         ctx = self._prepare_scoring(closed_lab)
 
-        edge_cands, edges = self._edge_candidates(closed, closed_lab, area)
-        cands = (edge_cands + self._region_candidates(closed, closed_lab, area)
+        cands = (self._edge_candidates(closed, closed_lab, area)
+                 + self._region_candidates(closed, closed_lab, area)
                  + self._line_candidates(small, closed, area))
 
         unique = {}
@@ -456,7 +454,6 @@ class DocumentDetector:
             "corners": corners_small / scale,
             "corners_small": corners_small,
             "closed_gray": cv2.cvtColor(closed, cv2.COLOR_BGR2GRAY),
-            "edges": edges,
             "small_image": small,
             "scale": scale,
             "fallback_used": full_frame,

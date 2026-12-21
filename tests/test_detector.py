@@ -68,7 +68,7 @@ def test_dark_background_region_is_not_selected(detector, scene_factory):
 
 def test_result_contains_expected_fields(detector, scene_factory):
     result = detector.detect(scene_factory([[150, 120], [750, 120], [750, 1080], [150, 1080]]))
-    for key in ("corners", "corners_small", "closed_gray", "edges", "small_image", "scale",
+    for key in ("corners", "corners_small", "closed_gray", "small_image", "scale",
                 "fallback_used", "score"):
         assert key in result
     assert result["corners"].shape == (4, 2)
