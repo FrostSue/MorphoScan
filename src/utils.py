@@ -48,65 +48,72 @@ def order_corners(pts: np.ndarray) -> np.ndarray:
     return np.roll(pts, -start, axis=0)
 
 
+def make_sample_document(index: int) -> tuple[np.ndarray, np.ndarray]:
+    """``index`` numaralı sentetik belge fotoğrafını ve gerçek köşelerini üretir.
+
+    Tohum sabit olduğundan aynı numara her zaman aynı belgeyi verir; testler
+    beklenen köşeleri buna göre bilir. ``RandomState`` akışı NumPy sürümleri
+    arasında değişmediği için ``default_rng`` yerine tercih edilmiştir.
+    """
+    rng = np.random.RandomState(index)
+    canvas = np.ones((900, 700, 3), dtype=np.uint8) * 240
+    doc = np.ones((700, 500, 3), dtype=np.uint8) * 252
+
+    for row in range(60, 640, 28):
+        x1 = rng.randint(30, 50)
+        x2 = rng.randint(440, 480)
+        thickness = 1 if row % 56 else 2
+        color = (160, 160, 160) if row % 56 else (100, 100, 200)
+        cv2.line(doc, (x1, row), (x2, row), color, thickness)
+
+    cv2.rectangle(doc, (30, 20), (470, 55), (80, 80, 180), 2)
+    cv2.putText(doc, "BELGE BASLIGI", (40, 45), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (60, 60, 150), 2)
+
+    for _ in range(6):
+        rx, ry = rng.randint(30, 440), rng.randint(70, 600)
+        rw, rh = rng.randint(40, 120), rng.randint(20, 60)
+        cv2.rectangle(doc, (rx, ry), (rx + rw, ry + rh), (200, 180, 180), -1)
+
+    bg_tone = rng.randint(90, 170)
+    canvas[:] = (bg_tone, bg_tone + rng.randint(-15, 15), bg_tone - rng.randint(0, 30))
+    canvas = np.clip(canvas, 0, 255).astype(np.uint8)
+    canvas = cv2.GaussianBlur(
+        cv2.add(canvas, rng.randint(0, 25, canvas.shape, dtype=np.uint8)), (3, 3), 0
+    )
+
+    h_doc, w_doc = doc.shape[:2]
+    angle = np.deg2rad(rng.uniform(-15, 15))
+    scale = rng.uniform(0.8, 0.95)
+    cx, cy = 350 + rng.randint(-30, 30), 450 + rng.randint(-30, 30)
+    base = np.float32([[-w_doc / 2, -h_doc / 2], [w_doc / 2, -h_doc / 2],
+                       [w_doc / 2, h_doc / 2], [-w_doc / 2, h_doc / 2]]) * scale
+    rot = np.float32([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    dst_pts = base @ rot.T + np.float32([cx, cy])
+    dst_pts += rng.uniform(-25, 25, (4, 2)).astype(np.float32)
+    dst_pts[:, 0] = np.clip(dst_pts[:, 0], 10, 690)
+    dst_pts[:, 1] = np.clip(dst_pts[:, 1], 10, 890)
+
+    src_pts = np.float32([[0, 0], [w_doc, 0], [w_doc, h_doc], [0, h_doc]])
+    M = cv2.getPerspectiveTransform(src_pts, dst_pts)
+    cv2.warpPerspective(doc, M, (700, 900), dst=canvas, borderMode=cv2.BORDER_TRANSPARENT)
+
+    shadow_mask = np.ones((900, 700), dtype=np.float32)
+    sx = rng.randint(0, 400)
+    sy = rng.randint(0, 500)
+    shadow_mask[sy:sy + 400, sx:sx + 300] *= rng.uniform(0.55, 0.8)
+    shadow_mask = cv2.GaussianBlur(shadow_mask, (151, 151), 0)
+    canvas = (canvas.astype(np.float32) * shadow_mask[:, :, None]).astype(np.uint8)
+
+    noise = rng.randint(0, 12, canvas.shape, dtype=np.uint8)
+    canvas = cv2.add(canvas, noise)
+    return canvas, dst_pts
+
+
 def generate_sample_document(output_dir: str = "data/samples", count: int = 3) -> list[str]:
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
     paths = []
-
-    for i in range(count):
-        canvas = np.ones((900, 700, 3), dtype=np.uint8) * 240
-        doc = np.ones((700, 500, 3), dtype=np.uint8) * 252
-
-        for row in range(60, 640, 28):
-            x1 = np.random.randint(30, 50)
-            x2 = np.random.randint(440, 480)
-            thickness = 1 if row % 56 else 2
-            color = (160, 160, 160) if row % 56 else (100, 100, 200)
-            cv2.line(doc, (x1, row), (x2, row), color, thickness)
-
-        cv2.rectangle(doc, (30, 20), (470, 55), (80, 80, 180), 2)
-        cv2.putText(doc, "BELGE BASLIGI", (40, 45), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (60, 60, 150), 2)
-
-        for _ in range(6):
-            rx, ry = np.random.randint(30, 440), np.random.randint(70, 600)
-            rw, rh = np.random.randint(40, 120), np.random.randint(20, 60)
-            cv2.rectangle(doc, (rx, ry), (rx + rw, ry + rh), (200, 180, 180), -1)
-
-        bg_tone = np.random.randint(90, 170)
-        canvas[:] = (bg_tone, bg_tone + np.random.randint(-15, 15), bg_tone - np.random.randint(0, 30))
-        canvas = np.clip(canvas, 0, 255).astype(np.uint8)
-        canvas = cv2.GaussianBlur(
-            cv2.add(canvas, np.random.randint(0, 25, canvas.shape, dtype=np.uint8)), (3, 3), 0
-        )
-
-        h_doc, w_doc = doc.shape[:2]
-        angle = np.deg2rad(np.random.uniform(-15, 15))
-        scale = np.random.uniform(0.8, 0.95)
-        cx, cy = 350 + np.random.randint(-30, 30), 450 + np.random.randint(-30, 30)
-        base = np.float32([[-w_doc / 2, -h_doc / 2], [w_doc / 2, -h_doc / 2],
-                           [w_doc / 2, h_doc / 2], [-w_doc / 2, h_doc / 2]]) * scale
-        rot = np.float32([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
-        dst_pts = base @ rot.T + np.float32([cx, cy])
-        dst_pts += np.random.uniform(-25, 25, (4, 2)).astype(np.float32)
-        dst_pts[:, 0] = np.clip(dst_pts[:, 0], 10, 690)
-        dst_pts[:, 1] = np.clip(dst_pts[:, 1], 10, 890)
-
-        src_pts = np.float32([[0, 0], [w_doc, 0], [w_doc, h_doc], [0, h_doc]])
-        M = cv2.getPerspectiveTransform(src_pts, dst_pts)
-        cv2.warpPerspective(doc, M, (700, 900), dst=canvas, borderMode=cv2.BORDER_TRANSPARENT)
-
-        shadow_mask = np.ones((900, 700), dtype=np.float32)
-        sx = np.random.randint(0, 400)
-        sy = np.random.randint(0, 500)
-        shadow_mask[sy:sy + 400, sx:sx + 300] *= np.random.uniform(0.55, 0.8)
-        shadow_mask = cv2.GaussianBlur(shadow_mask, (151, 151), 0)
-        canvas = (canvas.astype(np.float32) * shadow_mask[:, :, None]).astype(np.uint8)
-
-        noise = np.random.randint(0, 12, canvas.shape, dtype=np.uint8)
-        canvas = cv2.add(canvas, noise)
-
-        path = str(out / f"ornek_belge_{i + 1:02d}.jpg")
-        cv2.imwrite(path, canvas, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    for i in range(1, count + 1):
+        image, _ = make_sample_document(i)
+        path = str(Path(output_dir) / f"ornek_belge_{i:02d}.jpg")
+        save_image(image, path)
         paths.append(path)
-
     return paths

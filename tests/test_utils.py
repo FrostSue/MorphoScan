@@ -1,9 +1,15 @@
 import itertools
+import json
+from pathlib import Path
 
 import numpy as np
 import pytest
 
-from src.utils import load_image, order_corners, resize_with_aspect, save_image
+from src.utils import (
+    load_image, make_sample_document, order_corners, resize_with_aspect, save_image,
+)
+
+EXPECTED = Path(__file__).parent / "expected_corners.json"
 
 
 def test_order_corners_returns_tl_tr_br_bl_for_any_input_order():
@@ -58,3 +64,12 @@ def test_save_image_raises_when_file_cannot_be_written(tmp_path):
     (tmp_path / "engel.png").mkdir()
     with pytest.raises(OSError):
         save_image(np.zeros((10, 10), np.uint8), str(tmp_path / "engel.png"))
+
+
+@pytest.mark.parametrize("index", range(1, 6))
+def test_generated_samples_match_recorded_corners(index):
+    """``--generate-samples`` her makinede testlerin beklediği belgeleri üretmelidir."""
+    image, corners = make_sample_document(index)
+    recorded = json.loads(EXPECTED.read_text(encoding="utf-8"))[f"ornek_belge_{index:02d}"]["koseler"]
+    np.testing.assert_allclose(order_corners(corners), recorded, atol=1)
+    np.testing.assert_array_equal(make_sample_document(index)[0], image)
