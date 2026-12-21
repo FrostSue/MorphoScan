@@ -1,5 +1,8 @@
 """Komut satırının uçtan uca testleri: çıktı klasörleri, galeri ve hatalı girdiler."""
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -121,3 +124,17 @@ def test_output_names_stay_unique_when_the_suffixed_name_is_taken():
     stems = main.output_stems(files)
     assert stems == ["Fis_jpg_2", "fis_png", "fis_jpg"]
     assert len({s.lower() for s in stems}) == 3
+
+
+def test_output_can_be_redirected_to_a_file_on_turkish_windows(tmp_path, photos):
+    """``python main.py ... > log.txt``: cp1254 ok ve onay işaretlerini yazamaz."""
+    log = tmp_path / "log.txt"
+    env = {**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1254"}
+    with log.open("wb") as stream:
+        done = subprocess.run(
+            [sys.executable, main.__file__, "--image", str(photos / "tatil.png"),
+             "--output-dir", str(tmp_path / "out")],
+            stdout=stream, stderr=subprocess.PIPE, env=env,
+        )
+    assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
+    assert "[✓] Tamamlandı" in log.read_text(encoding="utf-8")
