@@ -474,6 +474,11 @@ class DocumentDetector:
     # ------------------------------------------------------------------
 
     def detect(self, image: np.ndarray) -> dict:
+        """Belgenin dört köşesini bulur; güvenilir sınır yoksa tam kareyi döner.
+
+        ``score`` döndürülen dörtgenin kendi puanıdır. Tam kareye düşüldüğünde ise
+        eşiği geçemeyen en iyi adayın puanıdır.
+        """
         small, scale = resize_with_aspect(image, self.max_dim)
         h, w = small.shape[:2]
         area = h * w
@@ -495,7 +500,7 @@ class DocumentDetector:
         coarse = sorted(unique.values(), key=lambda qd: -self._score(qd, ctx, coarse=True))
         scored = [(self._score(qd, ctx), qd) for qd in coarse[:30]]
         scored = [(s, qd) for s, qd in scored if s > 0]
-        best_quad, best_score = None, -1.0
+        best_quad, best_score, quad_score = None, -1.0, -1.0
         if scored:
             best_score, best_quad = max(scored, key=lambda x: x[0])
             # Belge içindeki bloklar (reklam, tablo, logo) da güçlü dörtgenlerdir;
@@ -520,7 +525,7 @@ class DocumentDetector:
                 if not outer:
                     break
                 inner_score, inner_quad = max(outer, key=lambda x: x[0])
-            best_quad = inner_quad
+            best_quad, quad_score = inner_quad, inner_score
 
         full_frame = best_quad is None or best_score < self.full_frame_score
         if full_frame:
@@ -539,5 +544,5 @@ class DocumentDetector:
             "small_image": small,
             "scale": scale,
             "fallback_used": full_frame,
-            "score": best_score,
+            "score": best_score if full_frame else quad_score,
         }
