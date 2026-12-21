@@ -84,7 +84,7 @@ Görüntü sınırına dayanan kenarlar ancak kağıt rengi gerçekten kadrajın
 
 - **Kağıt zeminden açıktır:** İçi, dışındaki şeritten belirgin biçimde koyu olan dörtgenin puanı düşürülür. Böylece kağıdın yanındaki perde, koyu dosya veya ahşap masa "belge" seçilmez. Renkli kağıtlar (ör. beyaz örtü üzerindeki pembe makbuz) cezaya takılmasın diye ceza yalnızca büyük farkta başlar.
 - **Baskı bloğu değil, dış sınır:** Belge içindeki reklam, tablo ve logo blokları da güçlü dörtgenler oluşturur. En iyi adayı kapsayan, yakın puanlı ve **iç bloktan belirgin şekilde açık, tek tip kağıt halkası** olan aday belgenin dış sınırı kabul edilir.
-- **Yarım kağıt değil, tüm sayfa:** Seçilen dörtgeni çevreleyen halkanın önemli bir kısmı iç bölgeyle aynı kağıt rengindeyse, katlanma çizgisinde veya barkod şeridinde bölünmüş yarım bir belge seçilmiştir; kapsayan büyük aday tercih edilir.
+- **Yarım kağıt değil, tüm sayfa:** Seçilen dörtgeni çevreleyen halkanın önemli bir kısmı iç bölgeyle aynı kağıt rengindeyse, katlanma çizgisinde veya barkod şeridinde bölünmüş yarım bir belge seçilmiştir; kapsayan büyük aday tercih edilir. Kural en fazla üç adım tekrarlanır, böylece birkaç yerden katlanmış uzun bir makbuzun dış sınırına bölme bölme ulaşılır. İlk adımdan sonraki her dış aday tek başına da güven eşiğini geçmelidir.
 
 Hiçbir aday yeterince güçlü değilse belge kadrajı dolduruyordur (düz tarama) ya da sınırı güvenilir biçimde bulunamamıştır; bu durumda fotoğraf yanlış kırpılmaz, tam kare kullanılır.
 
@@ -253,15 +253,15 @@ Sistem 39 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 34 ger
 
 Doğruluk oranı **yalnızca 34 gerçek fotoğraftan** hesaplanır. Sentetik belgeler düz zemin ve temiz kenarlarla üretildiği için kolaydır; orana katılsalar sonucu olduğundan iyi gösterirler. Bu yüzden grafikte ayrı bir satırda gösterilirler.
 
-![MorphoScan doğruluk grafiği: 34 gerçek fotoğrafın 23'ünde (%68) doğru sonuç, 7'si kırpılmadan bırakıldı, 4'ü yanlış kırpıldı](docs/sonuc_grafigi.png)
+![MorphoScan doğruluk grafiği: 34 gerçek fotoğrafın 24'ünde (%71) doğru sonuç, 7'si kırpılmadan bırakıldı, 3'ü yanlış kırpıldı](docs/sonuc_grafigi.png)
 
 Her fotoğrafın sonucu üç gruptan birine girer:
 
-- **Doğru, %68 (23/34):** Çıktı tam olarak istenen şeydir. 20 fotoğrafta belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 fotoğraf zaten düz bir taramaydı; kırpmamak doğru cevaptı.
+- **Doğru, %71 (24/34):** Çıktı tam olarak istenen şeydir. 21 fotoğrafta belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 fotoğraf zaten düz bir taramaydı; kırpmamak doğru cevaptı.
 - **Kırpılmadan bırakıldı, %21 (7/34):** Sistem belge sınırından emin olamadı ve fotoğrafı olduğu gibi bıraktı. Belgenin hiçbir parçası kaybolmaz, ancak masa veya zemin çıktıda kalır ve eğiklik düzelmez. Bu sonuç doğru sayılmaz.
-- **Yanlış kırpıldı, %12 (4/34):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
+- **Yanlış kırpıldı, %9 (3/34):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
 
-Kısacası sistem işini gerçek fotoğrafların %68'inde tam yapar ve %88'inde (23 + 7 = 30 fotoğraf) belgeye zarar vermez. Bir sınavla kıyaslanırsa 34 sorunun 23'ü doğru, 7'si boş, 4'ü yanlış. 5 sentetik belgenin 5'i de doğru işlenir.
+Kısacası sistem işini gerçek fotoğrafların %71'inde tam yapar ve %91'inde (24 + 7 = 31 fotoğraf) belgeye zarar vermez. Bir sınavla kıyaslanırsa 34 sorunun 24'ü doğru, 7'si boş, 3'ü yanlış. 5 sentetik belgenin 5'i de doğru işlenir.
 
 - **Kategori farkı:** Düz zemin üzerindeki belge fotoğrafları %100 doğru işlenir. Elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
 
@@ -269,19 +269,18 @@ Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.js
 
 | Sonuç | Gerçek fotoğraf | Sentetik | Açıklama |
 |---|---|---|---|
-| Belge sınırı doğru bulundu | 20 | 5 | Kadraj dışına taşan uzun fişler, ince bir zemin şeridiyle kareyi neredeyse dolduran belgeler, reklam bloklu fişler, renkli makbuzlar, elde tutulan biletler |
+| Belge sınırı doğru bulundu | 21 | 5 | Kadraj dışına taşan uzun fişler, ince bir zemin şeridiyle kareyi neredeyse dolduran belgeler, birkaç yerden katlanmış uzun makbuzlar, reklam bloklu fişler, renkli makbuzlar, elde tutulan biletler |
 | Tam kare, doğru sonuç | 3 | 0 | Düz taramalar ve kareyi dolduran sayfalar |
 | Tam kare, sınır bulunamadı | 7 | 0 | Belge kırpılmaz ama zemin de çıktıda kalır |
-| Yanlış bölge | 4 | 0 | Aşağıdaki sınırlamalar |
+| Yanlış bölge | 3 | 0 | Aşağıdaki sınırlamalar |
 
 Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
 
 - **Beyaz üstünde beyaz:** Beyaz fiş beyaz duvar veya örtü üzerindeyse kenar neredeyse hiç kontrast üretmez.
-- **Bükülmüş ve kıvrık kağıt:** Elde tutulan veya kenarları kıvrılmış fişlerin kenarı düz değildir. 4-nokta perspektif dönüşümü düzlemsel bir dörtgen varsayar ve kıvrımı düzeltemez.
+- **Bükülmüş ve kıvrık kağıt:** Elde tutulan veya kenarları kıvrılmış fişlerin kenarı düz değildir. 4-nokta perspektif dönüşümü düzlemsel bir dörtgen varsayar ve kıvrımı düzeltemez. Kıvrık kenar bir de açık renkli bir zemine (örneğin pencere pervazına) denk geliyorsa gerçek sınırın puanı bile güven eşiğinin altında kalır; sistem bu durumda fotoğrafı kırpmadan bırakır.
 - **Dokulu zemin:** Granit veya desenli kumaş gibi yoğun dokulu zeminler kenar kanıtını bastırır.
 - **Kenarı kapatan el:** Parmak veya kol kağıdın bir kenarını büyük ölçüde örtüyorsa doğru dörtgen oluşmaz.
 - **Renkli çerçeveli belgeler:** Turuncu çerçeveli tren biletlerinde olduğu gibi belgenin kenarı kağıt renginden farklıysa, içteki beyaz panel belge sanılabilir.
-- **Uzun ve katlanmış belgeler:** Katlanma izi belirgin, yırtık kenarlı uzun makbuzlar katlanma çizgisinden ikiye bölünebilir.
 - **Kadrajın küçük bir parçası olan belgeler:** Belge fotoğrafın çok küçük bir kısmını kaplıyorsa ve zemin karmaşıksa sistem tam kareye düşer.
 
 Daha iyi sonuç için belgeyi kendisinden koyu, düz bir zemine koyup dört köşesi de kadrajda olacak şekilde çekmek yeterlidir.
