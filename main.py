@@ -130,7 +130,17 @@ def run_batch(directory: str, mode: str, output_dir: str, panel: bool) -> None:
         print(f"    Atlanan dosyalar ({len(skipped)}): {', '.join(skipped)}")
 
 
+def ensure_unicode_output() -> None:
+    """Çıktı dosyaya yönlendirildiğinde Windows'un yerel kodlaması (cp1254) ``→`` ve
+    ``✓`` karakterlerini yazamaz ve program çöker; bu durumda UTF-8'e geçilir."""
+    try:
+        "→✓".encode(sys.stdout.encoding or "ascii")
+    except UnicodeEncodeError:
+        sys.stdout.reconfigure(encoding="utf-8")
+
+
 def main() -> None:
+    ensure_unicode_output()
     parser = build_parser()
     args = parser.parse_args()
 
