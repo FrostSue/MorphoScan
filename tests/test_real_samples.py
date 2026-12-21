@@ -8,7 +8,13 @@ için gözle doğrulanmış sonucu tutar:
   hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Belge kareyi
   doldurduğunda yamuk bir sonuç bile yüksek örtüşme verdiğinden köşe kontrolü gereklidir.
 - ``tam_kare``: güvenilir kenar yoktur, sistem tam kareye düşmelidir.
-- ``hatali``: bilinen sınırlama; test beklenen hata olarak işaretlenir.
+- ``hatali``: bilinen sınırlama; test beklenen hata olarak işaretlenir. Doğru
+  sonuç kırpmak değil tam kare ise ``beklenen: tam_kare`` yazılır.
+
+İsteğe bağlı diğer alanlar: ``not`` sonucun nedenini açıklar; ``dogru_sonuc``
+tam karenin zaten doğru cevap olduğunu (düz tarama) belirtir ve yalnızca doğruluk
+grafiğinde kullanılır. ``ornek_belge_*`` girdilerinin köşeleri gözle değil,
+üreticinin bildirdiği gerçek köşelerdir.
 """
 import json
 from pathlib import Path
