@@ -4,15 +4,28 @@ from pathlib import Path
 
 
 def load_image(path: str) -> np.ndarray:
-    img = cv2.imread(path)
+    """Görüntüyü BGR olarak okur.
+
+    ``cv2.imread`` Windows'ta Türkçe karakterli yolları açamadığından dosya
+    NumPy ile okunur ve bellekte çözülür.
+    """
+    if not Path(path).is_file():
+        raise FileNotFoundError(f"Görüntü dosyası bulunamadı: {path}")
+    data = np.fromfile(path, dtype=np.uint8)
+    img = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
     if img is None:
-        raise FileNotFoundError(f"Görüntü yüklenemedi: {path}")
+        raise ValueError(f"Görüntü okunamadı, dosya bozuk veya desteklenmiyor: {path}")
     return img
 
 
 def save_image(image: np.ndarray, path: str) -> None:
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(path, image)
+    """Görüntüyü uzantısına göre kodlayıp yazar; yazılamazsa sessiz kalmaz, hata verir."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    ok, data = cv2.imencode(target.suffix, image)
+    if not ok:
+        raise OSError(f"Görüntü kaydedilemedi: {path}")
+    data.tofile(path)
 
 
 def resize_with_aspect(image: np.ndarray, max_dim: int = 1024) -> tuple[np.ndarray, float]:

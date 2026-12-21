@@ -1,8 +1,9 @@
 import itertools
 
 import numpy as np
+import pytest
 
-from src.utils import order_corners, resize_with_aspect
+from src.utils import load_image, order_corners, resize_with_aspect, save_image
 
 
 def test_order_corners_returns_tl_tr_br_bl_for_any_input_order():
@@ -33,3 +34,27 @@ def test_resize_with_aspect_does_not_upscale_small_images():
     small, scale = resize_with_aspect(img, 600)
     assert small.shape[:2] == (300, 200)
     assert scale == 1.0
+
+
+def test_image_round_trip_works_with_turkish_path(tmp_path):
+    """OpenCV'nin kendi okuma/yazması Windows'ta bu yolda başarısız olur."""
+    img = np.random.default_rng(0).integers(0, 256, (40, 30, 3), dtype=np.uint8)
+    path = tmp_path / "şubat_faturası" / "ğüşıöç_İ.png"
+    save_image(img, str(path))
+    assert path.is_file()
+    np.testing.assert_array_equal(load_image(str(path)), img)
+
+
+def test_load_image_tells_missing_file_from_corrupt_file(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        load_image(str(tmp_path / "yok.jpg"))
+    for name, content in (("bozuk.jpg", b"resim degil"), ("bos.jpg", b"")):
+        (tmp_path / name).write_bytes(content)
+        with pytest.raises(ValueError):
+            load_image(str(tmp_path / name))
+
+
+def test_save_image_raises_when_file_cannot_be_written(tmp_path):
+    (tmp_path / "engel.png").mkdir()
+    with pytest.raises(OSError):
+        save_image(np.zeros((10, 10), np.uint8), str(tmp_path / "engel.png"))
