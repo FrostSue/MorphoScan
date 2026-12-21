@@ -228,7 +228,7 @@ python main.py --image data/samples/ornek_belge_01.jpg --mode color
 python main.py --image data/samples/ornek_belge_01.jpg --panel
 ```
 
-Tarama `outputs/taramalar/` klasörüne yazılır. `--panel` verilirse morfolojik kapamayı, seçilen 4 köşeyi, perspektif düzeltmeyi ve süreleri gösteren işlem paneli de `outputs/paneller/` klasörüne kaydedilir. Panel, algoritmanın neden o sonucu verdiğini incelemek veya sunmak için kullanışlıdır; ancak görüntü başına yaklaşık 1 saniye ve 1-3 MB ek yük getirdiğinden varsayılan olarak kapalıdır.
+Tarama `outputs/taramalar/` klasörüne yazılır. `--panel` verilirse morfolojik kapamayı, seçilen 4 köşeyi, perspektif düzeltmeyi ve süreleri gösteren işlem paneli de `outputs/paneller/` klasörüne kaydedilir. Panel, algoritmanın neden o sonucu verdiğini incelemek veya sunmak için kullanışlıdır; ancak görüntü başına yaklaşık 1 saniye ve ortalama 1,5 MB ek yük getirdiğinden varsayılan olarak kapalıdır.
 
 ### 5. Toplu Klasör İşleme
 
