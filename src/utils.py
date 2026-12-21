@@ -28,13 +28,26 @@ def save_image(image: np.ndarray, path: str) -> None:
     data.tofile(path)
 
 
+def ensure_bgr(image: np.ndarray) -> np.ndarray:
+    """Gri veya saydamlık kanallı görüntüyü 3 kanallı BGR'ye çevirir."""
+    if image.ndim == 2:
+        return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+    if image.ndim == 3 and image.shape[2] == 1:
+        return cv2.cvtColor(image[:, :, 0], cv2.COLOR_GRAY2BGR)
+    if image.ndim == 3 and image.shape[2] == 4:
+        return cv2.cvtColor(image, cv2.COLOR_BGRA2BGR)
+    if image.ndim == 3 and image.shape[2] == 3:
+        return image
+    raise ValueError(f"Desteklenmeyen görüntü biçimi: {image.shape}")
+
+
 def resize_with_aspect(image: np.ndarray, max_dim: int = 1024) -> tuple[np.ndarray, float]:
     h, w = image.shape[:2]
     scale = min(max_dim / max(h, w), 1.0)
     if scale == 1.0:
         return image.copy(), 1.0
-    new_w = int(w * scale)
-    new_h = int(h * scale)
+    new_w = max(int(w * scale), 2)
+    new_h = max(int(h * scale), 2)
     resized = cv2.resize(image, (new_w, new_h), interpolation=cv2.INTER_AREA)
     return resized, scale
 

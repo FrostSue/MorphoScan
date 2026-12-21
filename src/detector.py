@@ -3,7 +3,7 @@ import itertools
 import cv2
 import numpy as np
 
-from .utils import resize_with_aspect, order_corners
+from .utils import ensure_bgr, order_corners, resize_with_aspect
 
 
 class DocumentDetector:
@@ -19,6 +19,8 @@ class DocumentDetector:
        üzerinde duran koyu bloklar olarak tanınır ve dış sınır tercih edilir.
        Hiçbir aday yeterince güçlü değilse belge kareyi dolduruyordur.
     """
+
+    MIN_SIDE = 32  # Bundan küçük görüntüde belge kenarı aranacak kadar piksel yoktur.
 
     def __init__(
         self,
@@ -166,7 +168,7 @@ class DocumentDetector:
                 pos = float(idx[first + int(np.argmax(s[first:first + win]))])
                 pts.append({"top": (r, pos), "bottom": (r, h - 1 - pos),
                             "left": (pos, r), "right": (w - 1 - pos, r)}[side])
-            if len(pts) < 0.3 * len(rows):
+            if len(pts) < max(2, 0.3 * len(rows)):
                 continue
             fit = self._fit_line(np.array(pts, dtype=np.float64), rng)
             if fit is None or fit[2] * len(pts) < 0.4 * len(rows):
@@ -479,6 +481,12 @@ class DocumentDetector:
         ``score`` döndürülen dörtgenin kendi puanıdır. Tam kareye düşüldüğünde ise
         eşiği geçemeyen en iyi adayın puanıdır.
         """
+        image = ensure_bgr(image)
+        if min(image.shape[:2]) < self.MIN_SIDE:
+            raise ValueError(
+                f"Görüntü çok küçük: {image.shape[1]}x{image.shape[0]} piksel "
+                f"(her kenar en az {self.MIN_SIDE} olmalı)"
+            )
         small, scale = resize_with_aspect(image, self.max_dim)
         h, w = small.shape[:2]
         area = h * w

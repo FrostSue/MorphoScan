@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-from .utils import order_corners
+from .utils import ensure_bgr, order_corners
 
 
 class DocumentEnhancer:
@@ -69,7 +69,7 @@ class DocumentEnhancer:
         return sharpened
 
     def process(self, image: np.ndarray, corners: np.ndarray, mode: str = "bw") -> dict:
-        warped = self.warp_perspective(image, corners)
+        warped = self.warp_perspective(ensure_bgr(image), corners)
         result_bw = self.enhance_bw(warped)
         result_color = self.enhance_color(warped) if mode == "color" else None
         return {
