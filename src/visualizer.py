@@ -17,7 +17,7 @@ class PipelineVisualizer:
 
     Taramalar ``<çıktı>/taramalar``, işlem panelleri ``<çıktı>/paneller`` altına yazılır.
     Panel üretimi taramadan yaklaşık iki kat uzun sürdüğü ve görüntü başına
-    1-3 MB yer kapladığı için varsayılan olarak kapalıdır.
+    ortalama 1,5 MB yer kapladığı için varsayılan olarak kapalıdır.
     """
 
     def __init__(self, output_dir: str = "outputs", panel: bool = False):
@@ -58,9 +58,19 @@ class PipelineVisualizer:
             detection["small_image"], detection["corners_small"]
         )
 
-        fig, axes = plt.subplots(2, 3, figsize=(16, 10))
-        fig.patch.set_facecolor("#1a1a2e")
+        # Sütun ve satırlar (inç) görüntülerin en/boy oranına uyar; sabit boyutta
+        # dikey veya çok yatay fotoğrafların çevresinde büyük boşluklar kalır.
+        h, w = detection["small_image"].shape[:2]
+        warped_h, warped_w = enhancement["warped"].shape[:2]
+        column = min(max(4.6 * w / h, 3.9), 6.4)
+        rows = [min(column * h / w, 4.6), min(max(column * warped_h / warped_w, 2.6), 4.6)]
         plt.rcParams["font.family"] = "DejaVu Sans"
+        fig, axes = plt.subplots(
+            2, 3, figsize=(3 * column + 0.6, sum(rows) + 1.9), layout="constrained",
+            gridspec_kw={"height_ratios": rows},
+        )
+        fig.patch.set_facecolor("#1a1a2e")
+        fig.get_layout_engine().set(w_pad=0.12, h_pad=0.12)
 
         panels = [
             (self._bgr_to_rgb(detection["small_image"]), "1. Orijinal Giriş Görüntüsü", "gray"),
@@ -102,25 +112,25 @@ class PipelineVisualizer:
                     f"Alt-Sol  : ({bl[0]:.0f}, {bl[1]:.0f})",
                     "",
                     f"Güven Skoru : {max(detection['score'], 0.0):.2f}",
-                    f"Tam Kare  : {'Evet (belge kadrajı dolduruyor)' if detection['fallback_used'] else 'Hayır'}",
+                    f"Tam Kare  : {'Evet (güvenilir sınır yok)' if detection['fallback_used'] else 'Hayır'}",
                     f"Çıktı Modu : {'Renkli' if mode == 'color' else 'Siyah-Beyaz'}",
                 ]
                 ax.text(
-                    0.05, 0.95, "\n".join(info_lines),
+                    0.5, 0.95, "\n".join(info_lines),
                     transform=ax.transAxes,
-                    fontsize=9, verticalalignment="top",
+                    fontsize=9, verticalalignment="top", horizontalalignment="center",
+                    multialignment="left",
                     color="#e0e0e0", fontfamily="monospace",
                     bbox=dict(boxstyle="round,pad=0.5", facecolor="#0f3460", alpha=0.8),
                 )
 
-        plt.suptitle(
+        fig.suptitle(
             "MorphoScan — Morfolojik Belge Tarama Boru Hattı",
-            color="white", fontsize=13, fontweight="bold", y=1.01,
+            color="white", fontsize=13, fontweight="bold",
         )
-        plt.tight_layout()
 
         fig_path = str(self.panel_dir / f"{stem}_panel.png")
-        plt.savefig(fig_path, dpi=150, bbox_inches="tight", facecolor=fig.get_facecolor())
+        fig.savefig(fig_path, dpi=150, facecolor=fig.get_facecolor())
         plt.close(fig)
         return fig_path
 
