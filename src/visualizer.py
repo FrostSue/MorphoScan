@@ -1,19 +1,33 @@
 import time
+from pathlib import Path
+
 import cv2
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from pathlib import Path
+
 from .detector import DocumentDetector
 from .enhancer import DocumentEnhancer
 from .utils import save_image
 
+SCANS_DIR = "taramalar"
+PANELS_DIR = "paneller"
+
 
 class PipelineVisualizer:
-    def __init__(self, output_dir: str = "outputs"):
+    """Belgeyi tarar ve çıktıyı kaydeder; istenirse 6 panelli işlem görselini de üretir.
+
+    Taramalar ``<çıktı>/taramalar``, işlem panelleri ``<çıktı>/paneller`` altına yazılır.
+    Panel üretimi taramadan yaklaşık iki kat uzun sürdüğü ve görüntü başına
+    1-3 MB yer kapladığı için varsayılan olarak kapalıdır.
+    """
+
+    def __init__(self, output_dir: str = "outputs", panel: bool = False):
         self.output_dir = Path(output_dir)
-        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.scan_dir = self.output_dir / SCANS_DIR
+        self.panel_dir = self.output_dir / PANELS_DIR
+        self.scan_dir.mkdir(parents=True, exist_ok=True)
+        self.panel = panel
+        if panel:
+            self.panel_dir.mkdir(parents=True, exist_ok=True)
         self.detector = DocumentDetector()
         self.enhancer = DocumentEnhancer()
 
@@ -30,22 +44,19 @@ class PipelineVisualizer:
             return img
         return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
-    def process_and_visualize(self, image: np.ndarray, stem: str, mode: str = "bw") -> dict:
-        t0 = time.perf_counter()
-        detection = self.detector.detect(image)
-        t1 = time.perf_counter()
-        enhancement = self.enhancer.process(image, detection["corners"], mode=mode)
-        t2 = time.perf_counter()
+    def _save_panel(
+        self, stem: str, detection: dict, enhancement: dict, final_output: np.ndarray,
+        mode: str, timings: tuple[float, float, float],
+    ) -> str:
+        # Matplotlib yalnızca panel istendiğinde yüklenir; yalın taramada açılış süresi kısalır.
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
 
-        detection_ms = (t1 - t0) * 1000
-        enhancement_ms = (t2 - t1) * 1000
-        total_ms = (t2 - t0) * 1000
-
+        detection_ms, enhancement_ms, total_ms = timings
         contour_vis = self._draw_contour_on_image(
             detection["small_image"], detection["corners_small"]
         )
-
-        final_output = enhancement["result_color"] if mode == "color" else enhancement["result_bw"]
 
         fig, axes = plt.subplots(2, 3, figsize=(16, 10))
         fig.patch.set_facecolor("#1a1a2e")
@@ -61,7 +72,7 @@ class PipelineVisualizer:
             (None, "6. İşlem Süresi ve Köşe Koordinatları", None),
         ]
 
-        for idx, (ax, (img, title, cmap)) in enumerate(zip(axes.flat, panels)):
+        for ax, (img, title, cmap) in zip(axes.flat, panels):
             ax.set_facecolor("#16213e")
             ax.set_title(title, color="white", fontsize=9, pad=6, fontweight="bold")
             ax.tick_params(colors="white", labelsize=7)
@@ -108,24 +119,43 @@ class PipelineVisualizer:
         )
         plt.tight_layout()
 
-        fig_path = str(self.output_dir / f"{stem}_pipeline.png")
+        fig_path = str(self.panel_dir / f"{stem}_panel.png")
         plt.savefig(fig_path, dpi=150, bbox_inches="tight", facecolor=fig.get_facecolor())
         plt.close(fig)
+        return fig_path
 
-        out_path = str(self.output_dir / f"{stem}_tarama.{'jpg' if mode == 'color' else 'png'}")
+    def process_and_visualize(self, image: np.ndarray, stem: str, mode: str = "bw") -> dict:
+        t0 = time.perf_counter()
+        detection = self.detector.detect(image)
+        t1 = time.perf_counter()
+        enhancement = self.enhancer.process(image, detection["corners"], mode=mode)
+        t2 = time.perf_counter()
+
+        detection_ms = (t1 - t0) * 1000
+        enhancement_ms = (t2 - t1) * 1000
+        total_ms = (t2 - t0) * 1000
+
+        final_output = enhancement["result_color"] if mode == "color" else enhancement["result_bw"]
+        out_path = str(self.scan_dir / f"{stem}_tarama.{'jpg' if mode == 'color' else 'png'}")
         save_image(final_output, out_path)
+
+        panel_path = None
+        if self.panel:
+            panel_path = self._save_panel(stem, detection, enhancement, final_output, mode,
+                                          (detection_ms, enhancement_ms, total_ms))
 
         print(f"  [✓] Görüntü      : {stem}")
         print(f"  [✓] Tespit       : {detection_ms:.1f} ms")
         print(f"  [✓] İyileştirme  : {enhancement_ms:.1f} ms")
         print(f"  [✓] Toplam       : {total_ms:.1f} ms")
         print(f"  [✓] Tarama Çıktı : {out_path}")
-        print(f"  [✓] Görsel Panel : {fig_path}")
+        if panel_path:
+            print(f"  [✓] İşlem Paneli : {panel_path}")
 
         return {
             "stem": stem,
             "scan_path": out_path,
-            "dashboard_path": fig_path,
+            "panel_path": panel_path,
             "total_ms": total_ms,
             "corners": detection["corners"],
             "fallback_used": detection["fallback_used"],
