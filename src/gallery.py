@@ -1,5 +1,7 @@
 import html
+import os
 from pathlib import Path
+from urllib.parse import quote
 
 CATEGORIES = [
     ("fatura", "Fatura"),
@@ -31,6 +33,9 @@ body.lock{overflow:hidden}
 .badge{font-size:.75rem;padding:2px 10px;border-radius:10px;background:#1f3d2b;color:#7ee2a8}
 .badge.full{background:#3d2f1f;color:#f0b46b}
 .card img{width:100%;display:block;cursor:zoom-in;background:#0d1117}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:2px;align-items:start;background:#0d1117}
+.pair figure{margin:0}
+.pair figcaption{font-size:.72rem;color:#8b949e;padding:4px 8px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:9;flex-direction:column}
 .modal.open{display:flex}
 .stage{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;touch-action:none}
@@ -182,22 +187,42 @@ def _category(stem: str) -> str:
     return "diger"
 
 
+def _link(path: str, base: Path) -> str:
+    """Galeri dosyasına göre bağlantı; farklı sürücüdeki dosyalar için tam adres."""
+    try:
+        rel = os.path.relpath(path, base).replace(os.sep, "/")
+    except ValueError:
+        return html.escape(Path(path).resolve().as_uri())
+    return html.escape(quote(rel))
+
+
 def build_gallery(output_dir: str, results: list[dict]) -> str:
-    """Toplu işlem sonuçlarından, çıktı dizinine göreli yollarla HTML galeri üretir."""
+    """Toplu işlem sonuçlarından, çıktı dizinine göreli yollarla HTML galeri üretir.
+
+    İşlem paneli üretildiyse panel ile tarama alt alta, üretilmediyse orijinal
+    fotoğraf ile tarama yan yana gösterilir.
+    """
     out = Path(output_dir)
     cards = []
     for r in results:
         stem = html.escape(r["stem"])
-        dash = html.escape(Path(r["dashboard_path"]).name)
-        scan = html.escape(Path(r["scan_path"]).name)
+        scan = f'<img src="{_link(r["scan_path"], out)}" alt="{stem} — tarama çıktısı" loading="lazy">'
+        if r.get("panel_path"):
+            body = (f'<img src="{_link(r["panel_path"], out)}" alt="{stem} — işlem paneli" '
+                    f'loading="lazy">{scan}')
+        elif r.get("source_path"):
+            body = ('<div class="pair">'
+                    f'<figure><img src="{_link(r["source_path"], out)}" alt="{stem} — orijinal" '
+                    'loading="lazy"><figcaption>Orijinal</figcaption></figure>'
+                    f'<figure>{scan}<figcaption>Tarama</figcaption></figure></div>')
+        else:
+            body = scan
         badge = ('<span class="badge full">Tam kare</span>' if r["fallback_used"]
                  else f'<span class="badge">Güven {r["score"]:.2f}</span>')
         cards.append(
             f'<div class="card" data-cat="{_category(r["stem"])}">'
             f'<div class="head"><b>{stem}</b><span>{r["total_ms"]:.0f} ms {badge}</span></div>'
-            f'<img src="{dash}" alt="{stem} — işlem paneli" loading="lazy">'
-            f'<img src="{scan}" alt="{stem} — tarama çıktısı" loading="lazy">'
-            "</div>"
+            f"{body}</div>"
         )
 
     n = len(results)
