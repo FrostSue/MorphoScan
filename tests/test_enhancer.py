@@ -55,3 +55,11 @@ def test_color_mode_keeps_three_channels():
     page = np.full((400, 300, 3), 200, np.uint8)
     out = DocumentEnhancer().enhance_color(page)
     assert out.shape == page.shape
+
+
+def test_process_accepts_grayscale_input():
+    page = np.full((400, 300), 200, np.uint8)
+    corners = np.float32([[0, 0], [299, 0], [299, 399], [0, 399]])
+    out = DocumentEnhancer().process(page, corners, mode="color")
+    assert out["result_bw"].ndim == 2
+    assert out["result_color"].shape[2] == 3

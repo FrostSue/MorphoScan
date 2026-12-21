@@ -1,3 +1,4 @@
+import cv2
 import numpy as np
 import pytest
 
@@ -73,3 +74,65 @@ def test_result_contains_expected_fields(detector, scene_factory):
         assert key in result
     assert result["corners"].shape == (4, 2)
     assert 0.0 < result["score"] <= 1.0
+
+
+def make_folded_receipt(background, seed):
+    """İki yerden katlanmış, sağ ucu kadraj dışına taşan uzun makbuz ve köşeleri.
+
+    Katlanan her bölme ışığı farklı aldığından katlanma çizgileri kağıt kenarı
+    kadar belirgindir.
+    """
+    rng = np.random.default_rng(seed)
+    h, w = 494, 1280
+    left, top, bottom = 40, 40, 434
+    img = np.empty((h, w, 3), np.float32)
+    img[:] = background
+    folds = np.linspace(left, w, 4).astype(int)
+    for x0, x1, tone in zip(folds[:-1], folds[1:], (175, 215, 190)):
+        img[top:bottom, x0:x1] = (tone - 25, tone - 6, tone)
+    for y in range(90, 400, 34):
+        img[y:y + 2, left + 40:w - 60] = 70
+    img = cv2.GaussianBlur(img + rng.normal(0, 5, img.shape), (3, 3), 0)
+    corners = [[left, top], [w - 1, top], [w - 1, bottom], [left, bottom]]
+    return np.clip(img, 0, 255).astype(np.uint8), corners
+
+
+@pytest.mark.parametrize("background", [(30, 55, 85), (70, 95, 125), (100, 125, 150)],
+                         ids=["koyu", "orta", "acik"])
+@pytest.mark.parametrize("seed", [0, 1])
+def test_receipt_folded_twice_is_not_cut_at_a_fold(detector, background, seed):
+    """Tek bölme değil, bütün makbuz seçilmeli."""
+    image, corners = make_folded_receipt(background, seed)
+    result = detector.detect(image)
+    assert not result["fallback_used"]
+    assert corner_error(result["corners"], corners) < 25, result["corners"]
+
+
+def test_score_belongs_to_the_returned_quad(detector):
+    """Dış sınır kuralı başka dörtgene geçtiğinde iç bloğun puanı bildirilmemeli."""
+    image, _ = make_folded_receipt((70, 95, 125), 0)
+    result = detector.detect(image)
+    closed = detector._apply_morphological_closing(result["small_image"])
+    ctx = detector._prepare_scoring(cv2.cvtColor(closed, cv2.COLOR_BGR2LAB))
+    assert result["score"] == pytest.approx(detector._score(result["corners_small"], ctx), abs=0.02)
+
+
+def test_gray_and_transparent_images_give_the_same_corners(detector, scene_factory):
+    gray = cv2.cvtColor(scene_factory([[150, 120], [750, 120], [750, 1080], [150, 1080]]),
+                        cv2.COLOR_BGR2GRAY)
+    expected = detector.detect(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))["corners"]
+    for image in (gray, gray[:, :, None], cv2.cvtColor(gray, cv2.COLOR_GRAY2BGRA)):
+        np.testing.assert_allclose(detector.detect(image)["corners"], expected)
+
+
+@pytest.mark.parametrize("shape", [(1, 1, 3), (8, 600, 3), (5000, 20, 3)])
+def test_too_small_image_is_rejected_with_clear_message(detector, shape):
+    with pytest.raises(ValueError, match="çok küçük"):
+        detector.detect(np.full(shape, 200, np.uint8))
+
+
+@pytest.mark.parametrize("shape", [(32, 32, 3), (32, 20000, 3), (20000, 32, 3)])
+def test_smallest_accepted_and_extremely_long_images_do_not_crash(detector, shape):
+    result = detector.detect(np.full(shape, 200, np.uint8))
+    assert result["fallback_used"]
+    assert np.isfinite(result["corners"]).all()
