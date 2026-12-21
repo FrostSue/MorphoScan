@@ -41,14 +41,14 @@ Kağıt hâlâ her yerde: market fişi, fatura, makbuz, bilet, dilekçe, el yaz�
 
 ## Özellikler
 
-- Belge sınırını otomatik bulma: kadraj dışına taşan uzun fişler, renkli kağıtlar ve içinde reklam bloğu olan fişler dahil
+- Belge sınırını otomatik bulma: kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran belgeler, renkli kağıtlar ve içinde reklam bloğu olan fişler dahil
 - 4 noktalı perspektif dönüşümü ile eğik çekimi kuşbakışı düz sayfaya çevirme
 - Gölge ve eşit olmayan aydınlatmayı temizleyen siyah-beyaz tarayıcı modu
 - Renkleri koruyan, kontrastı artırılmış renkli mod (CLAHE + keskinleştirme)
 - Güvenilir sınır bulunamazsa fotoğrafı yanlış kırpmak yerine tam kare kullanma ve bunu güven skoruyla bildirme
-- Her aşamayı gösteren 6 panelli işlem görselleştirmesi
+- İsteğe bağlı (`--panel`), ara adımları gösteren 6 panelli işlem görseli
 - Tek görüntü ve toplu klasör işleme modları
-- Toplu işlem sonrası kategoriye göre filtrelenebilen HTML sonuç galerisi
+- Toplu işlem sonrası orijinal ve taramayı yan yana gösteren, kategoriye göre filtrelenebilen HTML sonuç galerisi
 - Sentetik test belgesi üretici ve pytest test paketi
 
 ---
@@ -69,7 +69,9 @@ Tek bir yönteme güvenmek yerine üç bağımsız kaynaktan 4 köşeli aday top
 |---|---|---|
 | Kenar | Gri, A, B ve doygunluk kanallarında Canny → kontur → dışbükey zarf → Douglas-Peucker / en büyük alanlı dörtgen | Belge zeminden net ayrışıyorsa |
 | Bölge | Otsu ve K-means renk kümeleri ile maske → artan çekirdekli morfolojik açma (köprü koparma) ve kapama (reklam şeritlerini birleştirme) → bağlı bileşenler | Kenarı kopuk veya düşük kontrastlı belgeler |
-| Doğru | Hough doğruları + **görüntü sınırları sanal doğru olarak** → 2 yatay × 2 dikey kesişim | Kadraj dışına taşan uzun fişler |
+| Doğru | Hough doğruları, **kenar şeridi doğruları** ve **sanal doğru olarak görüntü sınırları** → 2 yatay × 2 dikey kesişim | Kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran belgeler |
+
+**Kenar şeridi doğruları:** Belge kareyi neredeyse doldurduğunda zemin yalnızca ince bir şerit olarak kalır. Açık renkli ve dokulu bir zeminde (ör. açık ahşap masa) morfolojik kapama bu şeridi kağıda benzetir; Hough ise en uzun çizgiler arasına belgenin içindeki tablo çizgilerini alır ve kağıdın kenarı aday listesine giremez. Bu yüzden kapanmamış görüntüde her kenardan içeri doğru ilk belirgin koyu → açık basamak bulunur ve bu noktalara RANSAC ile doğru oturtulur. Hafif kıvrık kağıtta kenar tam düz olmadığından doğru, kenarın ortalamasını izleyecek şekilde geniş toleransla oturtulur.
 
 ### 3. LAB Renk Uzayında Aday Puanlama
 
@@ -102,7 +104,8 @@ Ham Fotoğraf
 │  Aşama 1 — detector.py                   │
 │  • Morfolojik Kapama (MORPH_CLOSE)       │
 │  • Aday üretimi: Canny + Otsu/K-means    │
-│    maskeleri + Hough doğruları           │
+│    maskeleri + Hough ve kenar şeridi     │
+│    doğruları                             │
 │  • LAB'de hizalı gradyan + renk ayrımı   │
 │    ile kenar puanlama                    │
 │  • Baskı bloğu → dış sınır kuralı        │
@@ -122,9 +125,10 @@ Ham Fotoğraf
                ▼
 ┌──────────────────────────────────────────┐
 │  Aşama 3 — visualizer.py                 │
-│  • 2×3 Karşılaştırma Gösterge Paneli     │
-│  • İşlem süresi ve koordinat özeti       │
-│  • Tekli ve toplu işlem modları          │
+│  • Taramayı outputs/taramalar'a kaydeder │
+│  • İsteğe bağlı (--panel) 2×3 işlem      │
+│    paneli: outputs/paneller              │
+│  • Toplu işlemde HTML galeri             │
 └──────────────────────────────────────────┘
 ```
 
@@ -143,7 +147,7 @@ MorphoScan/
 │   ├── __init__.py
 │   ├── detector.py          # Aşama 1: Kenar tespiti ve köşe bulma
 │   ├── enhancer.py          # Aşama 2: Perspektif düzeltme ve iyileştirme
-│   ├── visualizer.py        # Aşama 3: Görsel panel ve çalışma modları
+│   ├── visualizer.py        # Aşama 3: Tarama çıktısı ve isteğe bağlı işlem paneli
 │   ├── gallery.py           # Toplu işlem sonuçları için HTML galeri
 │   └── utils.py             # Yardımcılar ve sentetik örnek üretici
 ├── tests/
@@ -159,8 +163,10 @@ MorphoScan/
 │   └── sonuc_grafigi.png    # README'deki doğruluk grafiği
 ├── data/
 │   └── samples/             # Test görüntüleri (depoya eklenmez, aşağıya bakın)
-└── outputs/                 # İşlenmiş taramalar ve gösterge paneli görüntüleri
-    └── .gitkeep
+└── outputs/                 # Çıktılar (depoya eklenmez)
+    ├── taramalar/           # Tarama sonuçları
+    ├── paneller/            # 6 panelli işlem görselleri (yalnızca --panel ile)
+    └── gallery.html         # Toplu işlem galerisi
 ```
 
 ---
@@ -202,16 +208,22 @@ python main.py --image data/samples/ornek_belge_01.jpg
 
 # Renkli, kontrast iyileştirilmiş çıktı
 python main.py --image data/samples/ornek_belge_01.jpg --mode color
+
+# Ara adımları gösteren 6 panelli işlem görseliyle birlikte
+python main.py --image data/samples/ornek_belge_01.jpg --panel
 ```
+
+Tarama `outputs/taramalar/` klasörüne yazılır. `--panel` verilirse morfolojik kapamayı, seçilen 4 köşeyi, perspektif düzeltmeyi ve süreleri gösteren işlem paneli de `outputs/paneller/` klasörüne kaydedilir. Panel, algoritmanın neden o sonucu verdiğini incelemek veya sunmak için kullanışlıdır; ancak görüntü başına yaklaşık 1 saniye ve 1-3 MB ek yük getirdiğinden varsayılan olarak kapalıdır.
 
 ### 5. Toplu Klasör İşleme
 
 ```bash
 python main.py --batch data/samples/
 python main.py --batch data/samples/ --mode color
+python main.py --batch data/samples/ --panel
 ```
 
-Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda açtığınızda her görüntünün 6 panelli işlem gösterge panelini ve tarama çıktısını yan yana görebilir, kategoriye göre filtreleyebilir ve görsele tıklayarak tam ekran inceleyebilirsiniz. Görüntüleyicide fare tekerleği imlecin olduğu noktaya yakınlaştırır (10 kata kadar), sürüklemek kaydırır, çift tık büyütür veya sığdırır; `←` `→` tuşları görseller arasında geçer, `+` `-` `0` yakınlaştırmayı kontrol eder. Dokunmatik ekranda iki parmakla yakınlaştırma da desteklenir.
+Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda açtığınızda her görüntünün orijinalini ve tarama çıktısını yan yana (`--panel` ile işlem panelini ve taramayı alt alta) görebilir, kategoriye göre filtreleyebilir ve görsele tıklayarak tam ekran inceleyebilirsiniz. Görüntüleyicide fare tekerleği imlecin olduğu noktaya yakınlaştırır (10 kata kadar), sürüklemek kaydırır, çift tık büyütür veya sığdırır; `←` `→` tuşları görseller arasında geçer, `+` `-` `0` yakınlaştırmayı kontrol eder. Dokunmatik ekranda iki parmakla yakınlaştırma da desteklenir.
 
 ### 6. Özel Çıktı Dizini
 
@@ -229,7 +241,7 @@ python -m pytest tests -v
 ```
 
 - **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, perspektif düzeltme boyutu ve gölge temizleme test edilir.
-- **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` dosyasındaki gözle doğrulanmış sonuçlarla karşılaştırır (IoU > 0,85). Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
+- **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` dosyasındaki gözle doğrulanmış sonuçlarla karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
 
 Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır.
 
@@ -237,19 +249,19 @@ Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez
 
 ## Test Sonuçları ve Bilinen Sınırlamalar
 
-Sistem 38 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 33 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Görüntü başına ortalama süre yaklaşık 0,5 saniyedir.
+Sistem 39 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 34 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Görüntü başına ortalama süre yaklaşık 0,6 saniyedir (işlem paneli üretilirse yaklaşık 1,5 saniye).
 
-Doğruluk oranı **yalnızca 33 gerçek fotoğraftan** hesaplanır. Sentetik belgeler düz zemin ve temiz kenarlarla üretildiği için kolaydır; orana katılsalar sonucu olduğundan iyi gösterirler. Bu yüzden grafikte ayrı bir satırda gösterilirler.
+Doğruluk oranı **yalnızca 34 gerçek fotoğraftan** hesaplanır. Sentetik belgeler düz zemin ve temiz kenarlarla üretildiği için kolaydır; orana katılsalar sonucu olduğundan iyi gösterirler. Bu yüzden grafikte ayrı bir satırda gösterilirler.
 
-![MorphoScan doğruluk grafiği: 33 gerçek fotoğrafın 21'inde (%64) doğru sonuç, 8'i kırpılmadan bırakıldı, 4'ü yanlış kırpıldı](docs/sonuc_grafigi.png)
+![MorphoScan doğruluk grafiği: 34 gerçek fotoğrafın 23'ünde (%68) doğru sonuç, 7'si kırpılmadan bırakıldı, 4'ü yanlış kırpıldı](docs/sonuc_grafigi.png)
 
 Her fotoğrafın sonucu üç gruptan birine girer:
 
-- **Doğru, %64 (21/33):** Çıktı tam olarak istenen şeydir. 18 fotoğrafta belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 fotoğraf zaten düz bir taramaydı; kırpmamak doğru cevaptı.
-- **Kırpılmadan bırakıldı, %24 (8/33):** Sistem belge sınırından emin olamadı ve fotoğrafı olduğu gibi bıraktı. Belgenin hiçbir parçası kaybolmaz, ancak masa veya zemin çıktıda kalır ve eğiklik düzelmez. Bu sonuç doğru sayılmaz.
-- **Yanlış kırpıldı, %12 (4/33):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
+- **Doğru, %68 (23/34):** Çıktı tam olarak istenen şeydir. 20 fotoğrafta belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 fotoğraf zaten düz bir taramaydı; kırpmamak doğru cevaptı.
+- **Kırpılmadan bırakıldı, %21 (7/34):** Sistem belge sınırından emin olamadı ve fotoğrafı olduğu gibi bıraktı. Belgenin hiçbir parçası kaybolmaz, ancak masa veya zemin çıktıda kalır ve eğiklik düzelmez. Bu sonuç doğru sayılmaz.
+- **Yanlış kırpıldı, %12 (4/34):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
 
-Kısacası sistem işini gerçek fotoğrafların %64'ünde tam yapar ve %88'inde (%64 + %24) belgeye zarar vermez. Bir sınavla kıyaslanırsa 33 sorunun 21'i doğru, 8'i boş, 4'ü yanlış. 5 sentetik belgenin 5'i de doğru işlenir.
+Kısacası sistem işini gerçek fotoğrafların %68'inde tam yapar ve %88'inde (23 + 7 = 30 fotoğraf) belgeye zarar vermez. Bir sınavla kıyaslanırsa 34 sorunun 23'ü doğru, 7'si boş, 4'ü yanlış. 5 sentetik belgenin 5'i de doğru işlenir.
 
 - **Kategori farkı:** Düz zemin üzerindeki belge fotoğrafları %100 doğru işlenir. Elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
 
@@ -257,9 +269,9 @@ Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.js
 
 | Sonuç | Gerçek fotoğraf | Sentetik | Açıklama |
 |---|---|---|---|
-| Belge sınırı doğru bulundu | 18 | 5 | Kadraj dışına taşan uzun fişler, reklam bloklu fişler, renkli makbuzlar, elde tutulan biletler |
+| Belge sınırı doğru bulundu | 20 | 5 | Kadraj dışına taşan uzun fişler, ince bir zemin şeridiyle kareyi neredeyse dolduran belgeler, reklam bloklu fişler, renkli makbuzlar, elde tutulan biletler |
 | Tam kare, doğru sonuç | 3 | 0 | Düz taramalar ve kareyi dolduran sayfalar |
-| Tam kare, sınır bulunamadı | 8 | 0 | Belge kırpılmaz ama zemin de çıktıda kalır |
+| Tam kare, sınır bulunamadı | 7 | 0 | Belge kırpılmaz ama zemin de çıktıda kalır |
 | Yanlış bölge | 4 | 0 | Aşağıdaki sınırlamalar |
 
 Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
