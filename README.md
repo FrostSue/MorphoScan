@@ -239,26 +239,28 @@ Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez
 
 Sistem 38 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 33 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Görüntü başına ortalama süre yaklaşık 0,5 saniyedir.
 
-![MorphoScan doğruluk grafiği: 38 görüntünün 26'sında (%68) doğru sonuç, 34'ünde (%89) yanlış kırpma yok](docs/sonuc_grafigi.png)
+Doğruluk oranı **yalnızca 33 gerçek fotoğraftan** hesaplanır. Sentetik belgeler düz zemin ve temiz kenarlarla üretildiği için kolaydır; orana katılsalar sonucu olduğundan iyi gösterirler. Bu yüzden grafikte ayrı bir satırda gösterilirler.
 
-Her görüntünün sonucu üç gruptan birine girer:
+![MorphoScan doğruluk grafiği: 33 gerçek fotoğrafın 21'inde (%64) doğru sonuç, 8'i kırpılmadan bırakıldı, 4'ü yanlış kırpıldı](docs/sonuc_grafigi.png)
 
-- **Doğru, %68 (26/38):** Çıktı tam olarak istenen şeydir. 23 görüntüde belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 görüntü zaten düz bir taramaydı; kırpmamak doğru cevaptı.
-- **Kırpılmadan bırakıldı, %21 (8/38):** Sistem belge sınırından emin olamadı ve fotoğrafı olduğu gibi bıraktı. Belgenin hiçbir parçası kaybolmaz, ancak masa veya zemin çıktıda kalır ve eğiklik düzelmez. Bu sonuç doğru sayılmaz.
-- **Yanlış kırpıldı, %11 (4/38):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
+Her fotoğrafın sonucu üç gruptan birine girer:
 
-Kısacası sistem işini görüntülerin %68'inde tam yapar ve %89'unda (%68 + %21) belgeye zarar vermez. Bir sınavla kıyaslanırsa 38 sorunun 26'sı doğru, 8'i boş, 4'ü yanlış.
+- **Doğru, %64 (21/33):** Çıktı tam olarak istenen şeydir. 18 fotoğrafta belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 fotoğraf zaten düz bir taramaydı; kırpmamak doğru cevaptı.
+- **Kırpılmadan bırakıldı, %24 (8/33):** Sistem belge sınırından emin olamadı ve fotoğrafı olduğu gibi bıraktı. Belgenin hiçbir parçası kaybolmaz, ancak masa veya zemin çıktıda kalır ve eğiklik düzelmez. Bu sonuç doğru sayılmaz.
+- **Yanlış kırpıldı, %12 (4/33):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
 
-- **Kategori farkı:** Düz zemin üzerindeki belge fotoğrafları ve sentetik belgeler %100 doğru işlenir. Elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
+Kısacası sistem işini gerçek fotoğrafların %64'ünde tam yapar ve %88'inde (%64 + %24) belgeye zarar vermez. Bir sınavla kıyaslanırsa 33 sorunun 21'i doğru, 8'i boş, 4'ü yanlış. 5 sentetik belgenin 5'i de doğru işlenir.
+
+- **Kategori farkı:** Düz zemin üzerindeki belge fotoğrafları %100 doğru işlenir. Elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
 
 Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.json` dosyasından üretilir ve sonuçlar değiştikçe `python scripts/sonuc_grafigi.py` komutuyla güncellenir.
 
-| Sonuç | Görüntü | Açıklama |
-|---|---|---|
-| Belge sınırı doğru bulundu | 23 | Kadraj dışına taşan uzun fişler, reklam bloklu fişler, renkli makbuzlar, elde tutulan biletler |
-| Tam kare, doğru sonuç | 3 | Düz taramalar ve kareyi dolduran sayfalar |
-| Tam kare, sınır bulunamadı | 8 | Belge kırpılmaz ama zemin de çıktıda kalır |
-| Yanlış bölge | 4 | Aşağıdaki sınırlamalar |
+| Sonuç | Gerçek fotoğraf | Sentetik | Açıklama |
+|---|---|---|---|
+| Belge sınırı doğru bulundu | 18 | 5 | Kadraj dışına taşan uzun fişler, reklam bloklu fişler, renkli makbuzlar, elde tutulan biletler |
+| Tam kare, doğru sonuç | 3 | 0 | Düz taramalar ve kareyi dolduran sayfalar |
+| Tam kare, sınır bulunamadı | 8 | 0 | Belge kırpılmaz ama zemin de çıktıda kalır |
+| Yanlış bölge | 4 | 0 | Aşağıdaki sınırlamalar |
 
 Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
 
