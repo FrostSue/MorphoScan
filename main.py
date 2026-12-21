@@ -2,8 +2,6 @@ import argparse
 import sys
 from pathlib import Path
 
-import cv2
-
 from src.gallery import build_gallery
 from src.visualizer import PipelineVisualizer
 from src.utils import load_image, generate_sample_document
