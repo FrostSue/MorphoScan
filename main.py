@@ -1,5 +1,6 @@
 import argparse
 import sys
+from collections import Counter
 from pathlib import Path
 
 from src.gallery import build_gallery
@@ -26,8 +27,14 @@ Kullanım Örnekleri:
   outputs/gallery.html toplu işlem galerisi
         """,
     )
-    p.add_argument("--image", type=str, help="Tek bir görüntü dosyasının yolu")
-    p.add_argument("--batch", type=str, help="Toplu işlem için klasör yolu")
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--image", type=str, help="Tek bir görüntü dosyasının yolu")
+    source.add_argument("--batch", type=str, help="Toplu işlem için klasör yolu")
+    source.add_argument(
+        "--generate-samples",
+        action="store_true",
+        help="data/samples/ dizinine sentetik örnek belgeler üret",
+    )
     p.add_argument(
         "--mode",
         choices=["bw", "color"],
@@ -40,11 +47,6 @@ Kullanım Örnekleri:
         help="Her görüntü için ara adımları gösteren 6 panelli işlem görselini de üret",
     )
     p.add_argument(
-        "--generate-samples",
-        action="store_true",
-        help="data/samples/ dizinine sentetik örnek belgeler üret",
-    )
-    p.add_argument(
         "--output-dir",
         type=str,
         default="outputs",
@@ -55,11 +57,36 @@ Kullanım Örnekleri:
 
 def run_single(image_path: str, mode: str, output_dir: str, panel: bool) -> None:
     print(f"\n[→] Görüntü işleniyor: {image_path}")
-    image = load_image(image_path)
-    stem = Path(image_path).stem
-    viz = PipelineVisualizer(output_dir=output_dir, panel=panel)
-    result = viz.process_and_visualize(image, stem=stem, mode=mode)
+    try:
+        image = load_image(image_path)
+        viz = PipelineVisualizer(output_dir=output_dir, panel=panel)
+        result = viz.process_and_visualize(image, stem=Path(image_path).stem, mode=mode)
+    except (OSError, ValueError) as exc:
+        print(f"[HATA] {exc}")
+        sys.exit(1)
     print(f"\n[✓] Tamamlandı — {result['total_ms']:.1f} ms")
+
+
+def output_stems(files: list[Path]) -> list[str]:
+    """Her dosya için benzersiz çıktı adı.
+
+    ``fis.jpg`` ile ``fis.png`` aynı çıktının üzerine yazmasın diye adı çakışan
+    dosyalara uzantı eklenir (``fis_jpg``, ``fis_png``). Windows dosya adlarında
+    büyük/küçük harf ayrımı yapmadığından karşılaştırma da yapmaz.
+    """
+    counts = Counter(f.stem.lower() for f in files)
+    used = {stem for stem, n in counts.items() if n == 1}
+    stems = []
+    for f in files:
+        stem = f.stem
+        if counts[stem.lower()] > 1:
+            base = stem = f"{f.stem}_{f.suffix[1:].lower()}"
+            n = 2
+            while stem.lower() in used:
+                stem, n = f"{base}_{n}", n + 1
+            used.add(stem.lower())
+        stems.append(stem)
+    return stems
 
 
 def run_batch(directory: str, mode: str, output_dir: str, panel: bool) -> None:
@@ -76,20 +103,31 @@ def run_batch(directory: str, mode: str, output_dir: str, panel: bool) -> None:
 
     print(f"\n[→] Toplu işlem: {len(files)} görüntü bulundu")
     viz = PipelineVisualizer(output_dir=output_dir, panel=panel)
-    results = []
-    for idx, fpath in enumerate(files, 1):
+    results, skipped = [], []
+    for idx, (fpath, stem) in enumerate(zip(files, output_stems(files)), 1):
         print(f"\n[{idx}/{len(files)}] {fpath.name}")
-        image = load_image(str(fpath))
-        result = viz.process_and_visualize(image, stem=fpath.stem, mode=mode)
+        # Tek bir bozuk dosya diğer görüntülerin işlenmesini engellememeli.
+        try:
+            result = viz.process_and_visualize(load_image(str(fpath)), stem=stem, mode=mode)
+        except (OSError, ValueError) as exc:
+            print(f"  [!] Atlandı: {exc}")
+            skipped.append(fpath.name)
+            continue
         result["source_path"] = str(fpath)
         results.append(result)
+
+    if not results:
+        print("\n[HATA] Hiçbir görüntü işlenemedi.")
+        sys.exit(1)
 
     avg_ms = sum(r["total_ms"] for r in results) / len(results)
     gallery_path = build_gallery(output_dir, results)
     print(f"\n[✓] Toplu işlem tamamlandı.")
-    print(f"    Toplam görüntü : {len(files)}")
+    print(f"    İşlenen        : {len(results)}/{len(files)} görüntü")
     print(f"    Ortalama süre  : {avg_ms:.1f} ms/görüntü")
     print(f"    Galeri         : {gallery_path}")
+    if skipped:
+        print(f"    Atlanan dosyalar ({len(skipped)}): {', '.join(skipped)}")
 
 
 def main() -> None:
