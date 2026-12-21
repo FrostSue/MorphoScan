@@ -47,7 +47,7 @@ Kağıt hâlâ her yerde: market fişi, fatura, makbuz, bilet, dilekçe, el yaz�
 - Renkleri koruyan, kontrastı artırılmış renkli mod (CLAHE + keskinleştirme)
 - Güvenilir sınır bulunamazsa fotoğrafı yanlış kırpmak yerine tam kare kullanma ve bunu güven skoruyla bildirme
 - Her aşamayı gösteren 6 panelli işlem görselleştirmesi
-- Tekli, toplu klasör ve canlı kamera modları
+- Tek görüntü ve toplu klasör işleme modları
 - Toplu işlem sonrası kategoriye göre filtrelenebilen HTML sonuç galerisi
 - Sentetik test belgesi üretici ve pytest test paketi
 
@@ -124,7 +124,7 @@ Ham Fotoğraf
 │  Aşama 3 — visualizer.py                 │
 │  • 2×3 Karşılaştırma Gösterge Paneli     │
 │  • İşlem süresi ve koordinat özeti       │
-│  • Tekli / Toplu / Canlı kamera modu     │
+│  • Tekli ve toplu işlem modları          │
 └──────────────────────────────────────────┘
 ```
 
@@ -213,18 +213,7 @@ python main.py --batch data/samples/ --mode color
 
 Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda açtığınızda her görüntünün 6 panelli işlem gösterge panelini ve tarama çıktısını yan yana görebilir, kategoriye göre filtreleyebilir ve görsele tıklayarak tam ekran inceleyebilirsiniz. Görüntüleyicide fare tekerleği imlecin olduğu noktaya yakınlaştırır (10 kata kadar), sürüklemek kaydırır, çift tık büyütür veya sığdırır; `←` `→` tuşları görseller arasında geçer, `+` `-` `0` yakınlaştırmayı kontrol eder. Dokunmatik ekranda iki parmakla yakınlaştırma da desteklenir.
 
-### 6. Canlı Kamera Modu
-
-```bash
-python main.py --webcam
-python main.py --webcam --mode color
-```
-
-Kamera önizlemesinde:
-- **BOŞLUK tuşu** → Belgeyi tara ve `outputs/` dizinine kaydet
-- **Q veya ESC** → Çıkış
-
-### 7. Özel Çıktı Dizini
+### 6. Özel Çıktı Dizini
 
 ```bash
 python main.py --image belge.jpg --output-dir sonuclar/
@@ -252,8 +241,14 @@ Sistem 38 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 33 ger
 
 ![MorphoScan doğruluk grafiği: 38 görüntünün 26'sında (%68) doğru sonuç, 34'ünde (%89) yanlış kırpma yok](docs/sonuc_grafigi.png)
 
-- **Doğru sonuç oranı %68 (26/38):** Belge sınırı doğru bulunan 23 görüntü ile kareyi zaten dolduran 3 düz tarama.
-- **Yanlış kırpmama oranı %89 (34/38):** Sistem emin olmadığında fotoğrafı kırpmak yerine tam kare kullanır. Bu durumda belge kaybolmaz ama zemin de çıktıda kalır.
+Her görüntünün sonucu üç gruptan birine girer:
+
+- **Doğru, %68 (26/38):** Çıktı tam olarak istenen şeydir. 23 görüntüde belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 görüntü zaten düz bir taramaydı; kırpmamak doğru cevaptı.
+- **Kırpılmadan bırakıldı, %21 (8/38):** Sistem belge sınırından emin olamadı ve fotoğrafı olduğu gibi bıraktı. Belgenin hiçbir parçası kaybolmaz, ancak masa veya zemin çıktıda kalır ve eğiklik düzelmez. Bu sonuç doğru sayılmaz.
+- **Yanlış kırpıldı, %11 (4/38):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
+
+Kısacası sistem işini görüntülerin %68'inde tam yapar ve %89'unda (%68 + %21) belgeye zarar vermez. Bir sınavla kıyaslanırsa 38 sorunun 26'sı doğru, 8'i boş, 4'ü yanlış.
+
 - **Kategori farkı:** Düz zemin üzerindeki belge fotoğrafları ve sentetik belgeler %100 doğru işlenir. Elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
 
 Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.json` dosyasından üretilir ve sonuçlar değiştikçe `python scripts/sonuc_grafigi.py` komutuyla güncellenir.
@@ -276,19 +271,6 @@ Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
 - **Kadrajın küçük bir parçası olan belgeler:** Belge fotoğrafın çok küçük bir kısmını kaplıyorsa ve zemin karmaşıksa sistem tam kareye düşer.
 
 Daha iyi sonuç için belgeyi kendisinden koyu, düz bir zemine koyup dört köşesi de kadrajda olacak şekilde çekmek yeterlidir.
-
----
-
-## Yol Haritası
-
-- [x] Morfolojik kapama ile yazıların silinmesi ve aday dörtgen puanlama
-- [x] Perspektif düzeltme, gölge temizleme, siyah-beyaz ve renkli çıktı
-- [x] Toplu işlem için HTML sonuç galerisi
-- [x] Sentetik ve gerçek fotoğraflarla pytest test paketi
-- [ ] Bükülmüş sayfalar için eğri kenar modeli ve sayfa düzleştirme
-- [ ] Seçilen köşelerin yerel kenar kanıtıyla alt piksel hassasiyetinde iyileştirilmesi
-- [ ] Çok sayfalı tarama çıktısının tek PDF olarak kaydedilmesi
-- [ ] Köşeleri elle düzeltmeye izin veren basit bir arayüz
 
 ---
 
