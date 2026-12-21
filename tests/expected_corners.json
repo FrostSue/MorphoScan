@@ -487,24 +487,23 @@
   ]
  },
  "makbuz_09_anchal": {
-  "durum": "hatali",
-  "not": "Uzun yırtık makbuz katlanma çizgisinden bölünüyor",
+  "durum": "dogru",
   "koseler": [
    [
-    40,
-    38
+    39,
+    34
    ],
    [
-    1277,
-    40
+    1278,
+    43
    ],
    [
-    1277,
-    439
+    1278,
+    433
    ],
    [
-    0,
-    420
+    7,
+    433
    ]
   ]
  },
@@ -531,7 +530,7 @@
  },
  "makbuz_11_tren_fisi": {
   "durum": "tam_kare",
-  "not": "Elde tutulan kıvrık fiş, pencere arka planı"
+  "not": "Elde tutulan kıvrık fiş; sağ kenarı açık renkli pencere pervazına karışıyor, gerçek sınırın puanı bile güven eşiğinin altında"
  },
  "ornek_belge_01": {
   "durum": "dogru",
