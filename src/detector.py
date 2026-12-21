@@ -108,6 +108,72 @@ class DocumentDetector:
             return None
         return np.linalg.solve(a, np.array([r1, r2], dtype=np.float64)).astype(np.float32)
 
+    @staticmethod
+    def _fit_line(pts: np.ndarray, rng: np.random.Generator, tol: float = 4.0):
+        """RANSAC ile doğru oturtur; (rho, theta, iç nokta oranı) döner.
+
+        Hafif kıvrık kağıt kenarı tam düz olmadığından tolerans geniş tutulur ve
+        son doğru iç noktalara Huber kaybıyla oturtulur: kenarın ortalamasını izler.
+        """
+        best = None
+        for _ in range(60):
+            a, b = pts[rng.choice(len(pts), 2, replace=False)]
+            d = b - a
+            norm = np.hypot(*d)
+            if norm < 1e-6:
+                continue
+            n = np.array([-d[1], d[0]]) / norm
+            inliers = np.abs((pts - a) @ n) < tol
+            if best is None or inliers.sum() > best.sum():
+                best = inliers
+        if best is None or best.sum() < 2:
+            return None
+        vx, vy, x0, y0 = cv2.fitLine(pts[best].astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
+        theta = np.arctan2(vx, -vy) % (2 * np.pi)
+        rho = x0 * np.cos(theta) + y0 * np.sin(theta)
+        if rho < 0:
+            rho, theta = -rho, (theta + np.pi) % (2 * np.pi)
+        return float(rho), float(theta), float(best.mean())
+
+    def _margin_lines(self, small: np.ndarray) -> tuple[list, list]:
+        """Kareyi neredeyse dolduran belgeler için kenar şeridi doğruları.
+
+        Belge ile görüntü kenarı arasında yalnızca ince bir zemin şeridi kaldığında
+        morfolojik kapama bu şeridi (özellikle açık renkli, dokulu zeminlerde)
+        kağıda benzetir ve Hough en uzun çizgiler arasında tablo çizgilerini
+        seçer. Bu yüzden kapanmamış görüntüde, her kenardan içeri doğru ilk
+        belirgin koyu → açık basamak bulunur ve bu noktalara doğru oturtulur.
+        """
+        lum = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2LAB)[:, :, 0], (5, 5), 0)
+        lum = lum.astype(np.float32)
+        h, w = lum.shape
+        win, rng = 6, np.random.default_rng(0)
+        horiz, vert = [], []
+        for side in ("top", "bottom", "left", "right"):
+            prof = {"top": lum.T, "bottom": lum.T[:, ::-1], "left": lum, "right": lum[:, ::-1]}[side]
+            n_lines, length = prof.shape
+            depth = int(0.15 * length)
+            rows = np.arange(int(0.1 * n_lines), int(0.9 * n_lines), 3)
+            cs = np.cumsum(np.pad(prof[rows, :depth + 2 * win + 2], ((0, 0), (1, 0))), axis=1)
+            idx = np.arange(win, depth)
+            step = (cs[:, idx + 1 + win] - cs[:, idx + 1]) / win - (cs[:, idx] - cs[:, idx - win]) / win
+            pts = []
+            for r, s in zip(rows, step):
+                hits = np.flatnonzero(s >= 25.0)
+                if not len(hits):
+                    continue
+                first = hits[0]
+                pos = float(idx[first + int(np.argmax(s[first:first + win]))])
+                pts.append({"top": (r, pos), "bottom": (r, h - 1 - pos),
+                            "left": (pos, r), "right": (w - 1 - pos, r)}[side])
+            if len(pts) < 0.3 * len(rows):
+                continue
+            fit = self._fit_line(np.array(pts, dtype=np.float64), rng)
+            if fit is None or fit[2] * len(pts) < 0.4 * len(rows):
+                continue
+            (horiz if side in ("top", "bottom") else vert).append(fit[:2])
+        return horiz, vert
+
     def _line_candidates(self, small: np.ndarray, closed: np.ndarray, area: int):
         """Hough doğrularından (ve görüntü sınırlarından) dörtgen adaylar.
 
@@ -144,8 +210,15 @@ class DocumentDetector:
         for rho, theta, length in sorted(lines, key=lambda x: -x[2]):
             nx = abs(np.cos(theta))
             (vert if nx > np.cos(np.deg2rad(40)) else horiz).append((rho, theta))
-        horiz = horiz[:6] + [(0.0, np.pi / 2), (h - 1.0, np.pi / 2)]
-        vert = vert[:6] + [(0.0, 0.0), (w - 1.0, 0.0)]
+        horiz, vert = horiz[:6], vert[:6]
+        # Kenar şeridi doğruları, zaten listede olan bir doğrunun kopyası değilse eklenir.
+        for extra, group in zip(self._margin_lines(small), (horiz, vert)):
+            for rho, theta in extra:
+                if not any(abs((t - theta + np.pi) % (2 * np.pi) - np.pi) < np.deg2rad(3)
+                           and abs(r - rho) < 6 for r, t in group):
+                    group.append((rho, theta))
+        horiz = horiz + [(0.0, np.pi / 2), (h - 1.0, np.pi / 2)]
+        vert = vert + [(0.0, 0.0), (w - 1.0, 0.0)]
 
         cands = []
         margin = 0.03 * max(h, w)
