@@ -3,6 +3,9 @@
 Kullanım:  python scripts/sonuc_grafigi.py
 Kaynak:    tests/expected_corners.json
 Çıktı:     docs/sonuc_grafigi.png
+
+Ana oran yalnızca gerçek fotoğraflardan hesaplanır. Sentetik örnekler kolay
+olduğundan orana katılmaz; kategori bölümünde ayrı bir satırda gösterilir.
 """
 import json
 from collections import Counter
@@ -32,7 +35,8 @@ CATEGORIES = [
     ("gercek", "Belge fotoğrafı"),
     ("ornek", "Sentetik"),
 ]
-INK, INK_2, SURFACE = "#191919", "#666666", "#ffffff"
+SYNTHETIC = "ornek"
+INK, INK_2, SURFACE, RULE = "#191919", "#666666", "#ffffff", "#d0d0d0"
 
 
 def outcome(info: dict) -> str:
@@ -58,8 +62,9 @@ def stacked_bar(ax, y, counts, total, height, label_fmt):
 def main() -> None:
     data = json.loads(SOURCE.read_text(encoding="utf-8"))
     results = {stem: outcome(info) for stem, info in data.items()}
-    total = len(results)
-    overall = Counter(results.values())
+    real = {stem: res for stem, res in results.items() if not stem.startswith(SYNTHETIC)}
+    total = len(real)
+    overall = Counter(real.values())
     correct = overall["sinir"] + overall["tam_dogru"]
     no_bad_crop = total - overall["hatali"]
 
@@ -68,8 +73,8 @@ def main() -> None:
     fig.text(0.04, 0.955, f"%{100 * correct / total:.0f} doğru sonuç", fontsize=24,
              fontweight="bold", color=INK, va="top")
     fig.text(0.04, 0.885,
-             f"{total} görüntü:  {correct} doğru  ·  {overall['tam_eksik']} kırpılmadan bırakıldı, "
-             f"belge kaybı yok  ·  {overall['hatali']} yanlış kırpıldı",
+             f"{total} gerçek fotoğraf:  {correct} doğru  ·  {overall['tam_eksik']} kırpılmadan "
+             f"bırakıldı, belge kaybı yok  ·  {overall['hatali']} yanlış kırpıldı",
              fontsize=10.5, color=INK_2, va="top")
 
     # Genel dağılım: tek %100 yığılmış çubuk.
@@ -93,22 +98,32 @@ def main() -> None:
                 by_cat[key][res] += 1
                 break
     widest = max(sum(c.values()) for c in by_cat.values())
+    real_rows = len(CATEGORIES) - 1
     for i, (key, label) in enumerate(CATEGORIES):
-        counts, y = by_cat[key], len(CATEGORIES) - 1 - i
+        synthetic = key == SYNTHETIC
+        # Sentetik satır, ayırıcı çizginin altında ve orandan ayrı durur.
+        counts, y = by_cat[key], (-0.2 if synthetic else real_rows - i)
         n = sum(counts.values())
+        if not n:
+            continue
         stacked_bar(ax2, y, counts, n, 0.62, lambda k, t: str(k))
         ok = counts["sinir"] + counts["tam_dogru"]
         ax2.text(widest + 0.3, y, f"{ok}/{n} doğru  (%{100 * ok / n:.0f})", va="center",
-                 fontsize=9, color=INK)
-        ax2.text(-0.3, y, label, va="center", ha="right", fontsize=9.5, color=INK)
+                 fontsize=9, color=INK_2 if synthetic else INK)
+        if synthetic:
+            label = f"{label}\n(orana dahil değil)"
+        ax2.text(-0.3, y, label, va="center", ha="right", fontsize=9.5,
+                 color=INK_2 if synthetic else INK, linespacing=1.3)
+    ax2.plot([-3.0, widest + 3.6], [0.4, 0.4], color=RULE, linewidth=0.8, clip_on=False)
     ax2.set_xlim(0, widest)
-    ax2.set_ylim(-0.6, len(CATEGORIES) - 0.4)
+    ax2.set_ylim(-0.7, real_rows + 0.5)
     ax2.axis("off")
     fig.text(0.04, 0.56, "Kategoriye göre (görüntü sayısı)", fontsize=10, color=INK_2)
 
     TARGET.parent.mkdir(exist_ok=True)
     fig.savefig(TARGET, facecolor=SURFACE)
-    print(f"{TARGET.relative_to(ROOT)}  —  {correct}/{total} doğru, {no_bad_crop}/{total} yanlış kırpma yok")
+    print(f"{TARGET.relative_to(ROOT)}  —  gerçek fotoğraflar: {correct}/{total} doğru, "
+          f"{no_bad_crop}/{total} yanlış kırpma yok")
 
 
 if __name__ == "__main__":
