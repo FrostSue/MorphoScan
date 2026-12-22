@@ -113,7 +113,7 @@ def test_score_belongs_to_the_returned_quad(detector):
     image, _ = make_folded_receipt((70, 95, 125), 0)
     result = detector.detect(image)
     closed = detector._apply_morphological_closing(result["small_image"])
-    ctx = detector._prepare_scoring(cv2.cvtColor(closed, cv2.COLOR_BGR2LAB))
+    ctx = detector._prepare_scoring(result["small_image"], closed)
     assert result["score"] == pytest.approx(detector._score(result["corners_small"], ctx), abs=0.02)
 
 

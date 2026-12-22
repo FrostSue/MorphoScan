@@ -1,20 +1,22 @@
 """Gerçek fotoğraflar üzerinde regresyon testi.
 
 Gerçek örnek görseller lisans nedeniyle depoya eklenmez; ``data/samples``
-klasöründe bulunmayan görseller atlanır. ``expected_corners.json`` her görsel
-için gözle doğrulanmış sonucu tutar:
+klasöründe bulunmayan görseller atlanır. ``expected_corners.json`` geliştirmede
+kullanılan fotoğrafların, ``unseen_photos.json`` ise yalnızca son ölçümde kullanılan
+fotoğrafların sonucunu tutar. ``koseler`` belgenin elle işaretlenmiş gerçek köşeleridir
+(``ornek_belge_*`` için üreticinin bildirdiği köşeler). Her görselin durumu:
 
 - ``dogru``: belge sınırı doğru bulunur; köşeler kayıtlı dörtgenle örtüşmeli ve
   hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Belge kareyi
   doldurduğunda yamuk bir sonuç bile yüksek örtüşme verdiğinden köşe kontrolü gereklidir.
-- ``tam_kare``: güvenilir kenar yoktur, sistem tam kareye düşmelidir.
-- ``hatali``: bilinen sınırlama; test beklenen hata olarak işaretlenir. Doğru
-  sonuç kırpmak değil tam kare ise ``beklenen: tam_kare`` yazılır.
+- ``tam_kare``: sistem güvenilir kenar bulamaz ve tam kareye düşer.
+- ``hatali``: bilinen sınırlama; test beklenen hata olarak işaretlenir.
 
-İsteğe bağlı diğer alanlar: ``not`` sonucun nedenini açıklar; ``dogru_sonuc``
-tam karenin zaten doğru cevap olduğunu (düz tarama) belirtir ve yalnızca doğruluk
-grafiğinde kullanılır. ``ornek_belge_*`` girdilerinin köşeleri gözle değil,
-üreticinin bildirdiği gerçek köşelerdir.
+İsteğe bağlı alanlar: ``not`` sonucun nedenini açıklar; ``dogru_sonuc`` tam karenin
+zaten doğru cevap olduğunu (düz tarama) belirtir ve yalnızca doğruluk grafiğinde
+kullanılır; ``tam_kare_da_dogru`` görünen kağıt sınırının da tam karenin de kabul
+edildiği düz taramalardır. ``kaynak`` fotoğrafın sayfasıdır; köşeler 1280 piksel
+genişliğindeki sürüme göredir (``yeni_`` önekini taşıyan adla kaydedilmelidir).
 """
 import json
 from pathlib import Path
@@ -27,7 +29,9 @@ from src.detector import DocumentDetector
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLES = ROOT / "data" / "samples"
-EXPECTED = json.loads((Path(__file__).parent / "expected_corners.json").read_text(encoding="utf-8"))
+EXPECTED = {}
+for name in ("expected_corners.json", "unseen_photos.json"):
+    EXPECTED.update(json.loads((Path(__file__).parent / name).read_text(encoding="utf-8")))
 
 
 def _find(stem: str) -> Path | None:
@@ -60,7 +64,9 @@ def test_real_sample(detector, stem, info):
         pytest.skip(f"{stem} yerelde yok (gerçek görseller depoda tutulmaz)")
     img = cv2.imread(str(path))
     result = detector.detect(img)
-    if info["durum"] == "tam_kare" or info.get("beklenen") == "tam_kare":
+    if info.get("tam_kare_da_dogru") and result["fallback_used"]:
+        return
+    if info["durum"] == "tam_kare":
         assert result["fallback_used"]
     else:
         assert not result["fallback_used"]

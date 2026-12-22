@@ -12,12 +12,16 @@ class DocumentDetector:
     1. Görüntü küçültülür ve renkli morfolojik kapama ile yazılar silinir;
        geriye kağıdın düz yüzeyi ve gerçek sınırları kalır.
     2. Üç kaynaktan dörtgen adaylar üretilir: Canny konturları, bölge
-       maskeleri (Otsu + K-means) ve Hough doğruları. Görüntü sınırları
-       sanal doğru sayıldığından kadraj dışına taşan belgeler de aday olur.
+       maskeleri (Otsu + K-means) ve doğrular (Hough, kenar şeritleri ve
+       kenar eğrilerinin düz parçaları). Görüntü sınırları da doğru
+       sayıldığından kadraj dışına taşan belgeler de aday olur.
     3. Her aday, kenarları boyunca hizalı gradyan ve iç/dış renk ayrımı
-       ile puanlanır. Belge içindeki baskı blokları (reklam, tablo) kağıt
-       üzerinde duran koyu bloklar olarak tanınır ve dış sınır tercih edilir.
+       ile puanlanır; en iyi adayların kenarları çevredeki en güçlü geçişe
+       yeniden oturtulur. Belge içindeki baskı blokları (reklam, tablo) ve
+       katlanma çizgisiyle bölünmüş parçalar tanınır, dış sınır tercih edilir.
        Hiçbir aday yeterince güçlü değilse fotoğraf kırpılmaz, tam kare döner.
+    4. Seçilen dörtgenin kenarları kaydırılarak denenir ve kapanmamış
+       görüntüdeki gerçek kenara oturtulur.
     """
 
     MIN_SIDE = 32  # Bundan küçük görüntüde belge kenarı aranacak kadar piksel yoktur.
@@ -28,7 +32,7 @@ class DocumentDetector:
         canny_low: int = 20,
         canny_high: int = 80,
         max_dim: int = 600,
-        min_area_ratio: float = 0.08,
+        min_area_ratio: float = 0.05,
         full_frame_score: float = 0.45,
     ):
         self.close_kernel_size = close_kernel_size
@@ -84,10 +88,15 @@ class DocumentDetector:
             quads.append(quad)
         return quads
 
-    def _edge_candidates(self, closed: np.ndarray, closed_lab: np.ndarray, area: int):
-        hsv = cv2.cvtColor(closed, cv2.COLOR_BGR2HSV)
-        channels = [cv2.cvtColor(closed, cv2.COLOR_BGR2GRAY), closed_lab[:, :, 1],
-                    closed_lab[:, :, 2], hsv[:, :, 1]]
+    def _edge_candidates(self, image: np.ndarray, lab: np.ndarray, area: int):
+        """Canny konturlarından adaylar.
+
+        Kapanmış görüntüde yazılar silindiği için kağıdın sınırı öne çıkar; ancak
+        kapama, zeminin ince koyu aralıklarını da doldurup kağıdı yanındaki nesneye
+        yapıştırabilir. Bu yüzden aynı arama kapanmamış görüntüde de yapılır.
+        """
+        hsv = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+        channels = [cv2.cvtColor(image, cv2.COLOR_BGR2GRAY), lab[:, :, 1], lab[:, :, 2], hsv[:, :, 1]]
         cands = []
         runs = [(ch, self.canny_low, self.canny_high) for ch in channels]
         runs.append((channels[0], self.canny_low // 2, self.canny_high // 2))
@@ -103,39 +112,89 @@ class DocumentDetector:
         return cands
 
     @staticmethod
-    def _intersect(l1: tuple, l2: tuple) -> np.ndarray | None:
-        (r1, t1), (r2, t2) = l1, l2
-        a = np.array([[np.cos(t1), np.sin(t1)], [np.cos(t2), np.sin(t2)]], dtype=np.float64)
-        if abs(np.linalg.det(a)) < 1e-6:
-            return None
-        return np.linalg.solve(a, np.array([r1, r2], dtype=np.float64)).astype(np.float32)
+    def _line_through(p: np.ndarray, q: np.ndarray) -> tuple[float, float]:
+        """İki noktadan geçen doğruyu (rho, theta) olarak verir; rho negatif olmaz."""
+        theta = float(np.arctan2(q[0] - p[0], -(q[1] - p[1])))
+        rho = float(p[0] * np.cos(theta) + p[1] * np.sin(theta))
+        if rho < 0:
+            rho, theta = -rho, theta + np.pi
+        return rho, theta % (2 * np.pi)
 
     @staticmethod
-    def _fit_line(pts: np.ndarray, rng: np.random.Generator, tol: float = 4.0):
-        """RANSAC ile doğru oturtur; (rho, theta, iç nokta oranı) döner.
+    def _angle_gap(t1: float, t2: float) -> float:
+        return abs((t1 - t2 + np.pi) % (2 * np.pi) - np.pi)
 
-        Hafif kıvrık kağıt kenarı tam düz olmadığından tolerans geniş tutulur ve
-        son doğru iç noktalara Huber kaybıyla oturtulur: kenarın ortalamasını izler.
+    @staticmethod
+    def _intersections(lines1: list, lines2: list) -> np.ndarray:
+        """Her (doğru1, doğru2) çiftinin kesişimi, ``(n1, n2, 2)``; paralel çiftler NaN olur."""
+        (r1, t1), (r2, t2) = (np.array(ln, dtype=np.float64).T for ln in (lines1, lines2))
+        r1, t1 = r1[:, None], t1[:, None]
+        det = np.cos(t1) * np.sin(t2) - np.sin(t1) * np.cos(t2)
+        det = np.where(np.abs(det) < 1e-6, np.nan, det)
+        return np.stack([(r1 * np.sin(t2) - np.sin(t1) * r2) / det,
+                         (np.cos(t1) * r2 - r1 * np.cos(t2)) / det], axis=-1)
+
+    def _merge_lines(self, segments, max_angle: float, max_rho: float) -> tuple[list, list]:
+        """Aynı doğru üzerindeki parçaları birleştirir; uzunluğa göre sıralı (yatay, dikey) döner."""
+        lines = []
+        for p, q in segments:
+            rho, theta = self._line_through(p, q)
+            length = float(np.hypot(*(q - p)))
+            for ln in lines:
+                if self._angle_gap(ln[1], theta) < np.deg2rad(max_angle) and abs(ln[0] - rho) < max_rho:
+                    ln[2] += length
+                    break
+            else:
+                lines.append([rho, theta, length])
+        horiz, vert = [], []
+        for rho, theta, _ in sorted(lines, key=lambda x: -x[2]):
+            (vert if abs(np.cos(theta)) > np.cos(np.deg2rad(40)) else horiz).append((rho, theta))
+        return horiz, vert
+
+    def _quads_from_lines(self, horiz: list, vert: list, shape: tuple) -> np.ndarray:
+        """İki yatay ve iki dikey doğrunun bütün birleşimlerinden dörtgenler, ``(n, 4, 2)``.
+
+        Görüntü sınırları da doğru sayılır: kadraj dışına taşan belgelerde eksik
+        kenarın yerini sınır alır.
         """
-        best = None
-        for _ in range(60):
-            a, b = pts[rng.choice(len(pts), 2, replace=False)]
-            d = b - a
-            norm = np.hypot(*d)
-            if norm < 1e-6:
-                continue
-            n = np.array([-d[1], d[0]]) / norm
-            inliers = np.abs((pts - a) @ n) < tol
-            if best is None or inliers.sum() > best.sum():
-                best = inliers
-        if best is None or best.sum() < 2:
+        h, w = shape[:2]
+        horiz = horiz + [(0.0, np.pi / 2), (h - 1.0, np.pi / 2)]
+        vert = vert + [(0.0, 0.0), (w - 1.0, 0.0)]
+        points = self._intersections(horiz, vert)
+        rows = np.array(list(itertools.combinations(range(len(horiz)), 2)))
+        cols = np.array(list(itertools.combinations(range(len(vert)), 2)))
+        (a, b), (c, d) = np.repeat(rows, len(cols), axis=0).T, np.tile(cols, (len(rows), 1)).T
+        quads = np.stack([points[a, c], points[a, d], points[b, d], points[b, c]], axis=1)
+        x, y = quads[..., 0], quads[..., 1]
+        margin = 0.03 * max(h, w)
+        with np.errstate(invalid="ignore"):
+            inside = ((x > -margin) & (x < w - 1 + margin) & (y > -margin) & (y < h - 1 + margin)).all(axis=1)
+        quads = np.clip(quads[inside], 0, [w - 1, h - 1])
+        x, y = quads[..., 0], quads[..., 1]
+        areas = 0.5 * np.abs(np.sum(x * np.roll(y, -1, axis=1) - np.roll(x, -1, axis=1) * y, axis=1))
+        return quads[areas >= h * w * self.min_area_ratio].astype(np.float32)
+
+    @staticmethod
+    def _fit_line(pts: np.ndarray, tol: float):
+        """RANSAC ile doğru oturtur; (rho, theta, iç nokta sayısı) döner.
+
+        Hafif kıvrık kağıt kenarı tam düz olmadığından son doğru iç noktalara Huber
+        kaybıyla oturtulur: kenarın ortalamasını izler. Tohum sabit olduğundan aynı
+        görüntü her zaman aynı sonucu verir.
+        """
+        pairs = np.random.default_rng(0).integers(0, len(pts), (80, 2))
+        a, d = pts[pairs[:, 0]], pts[pairs[:, 1]] - pts[pairs[:, 0]]
+        norm = np.hypot(d[:, 0], d[:, 1])
+        a, d, norm = a[norm > 1e-6], d[norm > 1e-6], norm[norm > 1e-6]
+        if not len(d):
             return None
+        dist = np.abs((pts[None, :, 0] - a[:, :1]) * -d[:, 1:] + (pts[None, :, 1] - a[:, 1:]) * d[:, :1])
+        inliers = dist < tol * norm[:, None]
+        best = inliers[int(np.argmax(inliers.sum(axis=1)))]
         vx, vy, x0, y0 = cv2.fitLine(pts[best].astype(np.float32), cv2.DIST_HUBER, 0, 0.01, 0.01).ravel()
-        theta = np.arctan2(vx, -vy) % (2 * np.pi)
-        rho = x0 * np.cos(theta) + y0 * np.sin(theta)
-        if rho < 0:
-            rho, theta = -rho, (theta + np.pi) % (2 * np.pi)
-        return float(rho), float(theta), float(best.mean())
+        origin = np.array([x0, y0], dtype=np.float64)
+        rho, theta = DocumentDetector._line_through(origin, origin + (vx, vy))
+        return rho, theta, int(best.sum())
 
     def _margin_lines(self, small: np.ndarray) -> tuple[list, list]:
         """Kareyi neredeyse dolduran belgeler için kenar şeridi doğruları.
@@ -149,7 +208,7 @@ class DocumentDetector:
         lum = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2LAB)[:, :, 0], (5, 5), 0)
         lum = lum.astype(np.float32)
         h, w = lum.shape
-        win, rng = 6, np.random.default_rng(0)
+        win = 6
         horiz, vert = [], []
         for side in ("top", "bottom", "left", "right"):
             prof = {"top": lum.T, "bottom": lum.T[:, ::-1], "left": lum, "right": lum[:, ::-1]}[side]
@@ -170,74 +229,55 @@ class DocumentDetector:
                             "left": (pos, r), "right": (w - 1 - pos, r)}[side])
             if len(pts) < max(2, 0.3 * len(rows)):
                 continue
-            fit = self._fit_line(np.array(pts, dtype=np.float64), rng)
-            if fit is None or fit[2] * len(pts) < 0.4 * len(rows):
+            fit = self._fit_line(np.array(pts, dtype=np.float64), tol=4.0)
+            if fit is None or fit[2] < 0.4 * len(rows):
                 continue
             (horiz if side in ("top", "bottom") else vert).append(fit[:2])
         return horiz, vert
 
-    def _line_candidates(self, small: np.ndarray, closed: np.ndarray, area: int):
-        """Hough doğrularından (ve görüntü sınırlarından) dörtgen adaylar.
-
-        Kadraj dışına taşan belgelerde eksik kenarın yerini görüntü sınırı alır.
-        """
+    def _line_candidates(self, small: np.ndarray, closed: np.ndarray):
+        """Hough doğrularından dörtgen adaylar."""
         h, w = small.shape[:2]
-        edge_maps = []
-        for src, lo, hi in ((cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), 30, 90),
-                            (cv2.cvtColor(closed, cv2.COLOR_BGR2GRAY), 10, 30)):
-            edge_maps.append(cv2.Canny(cv2.GaussianBlur(src, (5, 5), 0), lo, hi))
-
-        min_len = 0.18 * min(h, w)
-        lines = []
-        for edges in edge_maps:
-            segs = cv2.HoughLinesP(edges, 1, np.pi / 180, 50, minLineLength=min_len, maxLineGap=8)
-            if segs is None:
-                continue
-            for x1, y1, x2, y2 in segs.reshape(-1, 4).astype(np.float64):
-                theta = np.arctan2(x2 - x1, -(y2 - y1))
-                rho = x1 * np.cos(theta) + y1 * np.sin(theta)
-                if rho < 0:
-                    rho, theta = -rho, theta + np.pi
-                theta = theta % (2 * np.pi)
-                length = np.hypot(x2 - x1, y2 - y1)
-                for ln in lines:
-                    dt = abs((ln[1] - theta + np.pi) % (2 * np.pi) - np.pi)
-                    if dt < np.deg2rad(4) and abs(ln[0] - rho) < 10:
-                        ln[2] += length
-                        break
-                else:
-                    lines.append([rho, theta, length])
-
-        horiz, vert = [], []
-        for rho, theta, length in sorted(lines, key=lambda x: -x[2]):
-            nx = abs(np.cos(theta))
-            (vert if nx > np.cos(np.deg2rad(40)) else horiz).append((rho, theta))
-        horiz, vert = horiz[:6], vert[:6]
+        segments = []
+        for src, lo, hi in ((small, 30, 90), (closed, 10, 30)):
+            edges = cv2.Canny(cv2.GaussianBlur(cv2.cvtColor(src, cv2.COLOR_BGR2GRAY), (5, 5), 0), lo, hi)
+            found = cv2.HoughLinesP(edges, 1, np.pi / 180, 50, minLineLength=0.18 * min(h, w), maxLineGap=8)
+            if found is not None:
+                segments.extend(found.reshape(-1, 2, 2).astype(np.float64))
+        horiz, vert = (group[:6] for group in self._merge_lines(segments, max_angle=4, max_rho=10))
         # Kenar şeridi doğruları, zaten listede olan bir doğrunun kopyası değilse eklenir.
         for extra, group in zip(self._margin_lines(small), (horiz, vert)):
             for rho, theta in extra:
-                if not any(abs((t - theta + np.pi) % (2 * np.pi) - np.pi) < np.deg2rad(3)
-                           and abs(r - rho) < 6 for r, t in group):
+                if not any(self._angle_gap(t, theta) < np.deg2rad(3) and abs(r - rho) < 6 for r, t in group):
                     group.append((rho, theta))
-        horiz = horiz + [(0.0, np.pi / 2), (h - 1.0, np.pi / 2)]
-        vert = vert + [(0.0, 0.0), (w - 1.0, 0.0)]
+        return list(self._quads_from_lines(horiz, vert, small.shape))
 
-        cands = []
-        margin = 0.03 * max(h, w)
-        for ha, hb in itertools.combinations(horiz, 2):
-            for va, vb in itertools.combinations(vert, 2):
-                pts = [self._intersect(a, b) for a, b in ((ha, va), (ha, vb), (hb, vb), (hb, va))]
-                if any(p is None for p in pts):
-                    continue
-                quad = np.array(pts, dtype=np.float32)
-                if (quad[:, 0].min() < -margin or quad[:, 0].max() > w - 1 + margin
-                        or quad[:, 1].min() < -margin or quad[:, 1].max() > h - 1 + margin):
-                    continue
-                quad[:, 0] = np.clip(quad[:, 0], 0, w - 1)
-                quad[:, 1] = np.clip(quad[:, 1], 0, h - 1)
-                if cv2.contourArea(quad.reshape(-1, 1, 2)) >= area * self.min_area_ratio:
-                    cands.append(quad)
-        return cands
+    def _curve_candidates(self, small: np.ndarray, keep: int = 120):
+        """Kenar eğrilerinin düz parçalarından dörtgen adaylar.
+
+        Hough yalnızca tam düz ve uzun çizgileri bulur. Hafif bombeli, kısmen
+        parmakla örtülü veya kısa kenarlarda ise kenar eğrisi izlenip kırık çizgiye
+        indirgenir ve parçaları doğru sayılır. Çok sayıda birleşim çıktığından
+        yalnızca kenarları gerçekten kenar piksellerine oturan dörtgenler tutulur.
+        """
+        h, w = small.shape[:2]
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 30, 90)
+        contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+        min_len, segments = 0.1 * min(h, w), []
+        for cnt in contours:
+            if len(cnt) >= min_len:
+                pts = cv2.approxPolyDP(cnt, 3.0, False).reshape(-1, 2).astype(np.float64)
+                segments.extend((p, q) for p, q in zip(pts[:-1], pts[1:]) if np.hypot(*(q - p)) >= min_len)
+        horiz, vert = self._merge_lines(segments, max_angle=3, max_rho=5)
+        quads = self._quads_from_lines(horiz[:12], vert[:12], small.shape)
+        if len(quads) <= keep:
+            return list(quads)
+        near_edge = cv2.dilate(edges, np.ones((5, 5), np.uint8)) > 0
+        t = np.linspace(0.04, 0.96, 24)[:, None]
+        points = quads[:, :, None] + (np.roll(quads, -1, axis=1) - quads)[:, :, None] * t
+        covered = self._sample(near_edge, points).mean(axis=-1)
+        return list(quads[np.argsort(-(covered.mean(axis=1) + 0.5 * covered.min(axis=1)))[:keep]])
 
     @staticmethod
     def _kmeans_masks(lab: np.ndarray) -> list[np.ndarray]:
@@ -304,8 +344,8 @@ class DocumentDetector:
         )
 
     @staticmethod
-    def _prepare_scoring(closed_lab: np.ndarray) -> dict:
-        lab = closed_lab.astype(np.float32)
+    def _gradients(lab: np.ndarray) -> dict:
+        lab = lab.astype(np.float32)
         blurred = cv2.GaussianBlur(lab, (5, 5), 0)
         return {
             "lab": lab,
@@ -313,15 +353,40 @@ class DocumentDetector:
             "gy": cv2.Sobel(blurred, cv2.CV_32F, 0, 1, ksize=3),
         }
 
+    def _prepare_scoring(self, small: np.ndarray, closed: np.ndarray) -> dict:
+        """Puanlamada kullanılan LAB görüntüleri ve gradyanlar.
+
+        Puan kapanmış görüntüden hesaplanır (yazılar kenar sanılmaz); kapanmamış
+        olan (``raw``) kenarın tam yerini bulmak ve sınıra yakın kenarlar içindir.
+        """
+        return {**self._gradients(cv2.cvtColor(closed, cv2.COLOR_BGR2LAB)),
+                "raw": self._gradients(cv2.cvtColor(small, cv2.COLOR_BGR2LAB))}
+
     @staticmethod
     def _sample(img: np.ndarray, pts: np.ndarray) -> np.ndarray:
+        """``pts`` (..., 2) noktalarındaki piksel değerleri; dışarı taşan nokta sınıra çekilir."""
         h, w = img.shape[:2]
-        xs = np.clip(np.round(pts[:, 0]).astype(int), 0, w - 1)
-        ys = np.clip(np.round(pts[:, 1]).astype(int), 0, h - 1)
+        xs = np.clip(np.rint(pts[..., 0]).astype(np.intp), 0, w - 1)
+        ys = np.clip(np.rint(pts[..., 1]).astype(np.intp), 0, h - 1)
         return img[ys, xs]
 
+    @staticmethod
+    def _grid(quad: np.ndarray, n: int, margin: float) -> np.ndarray:
+        """Dörtgenin içine bilineer yayılmış n × n örnek noktası."""
+        tl, tr, br, bl = quad
+        u, v = np.meshgrid(np.linspace(margin, 1 - margin, n), np.linspace(margin, 1 - margin, n))
+        u, v = u.reshape(-1, 1), v.reshape(-1, 1)
+        return (1 - u) * (1 - v) * tl + u * (1 - v) * tr + u * v * br + (1 - u) * v * bl
+
+    @staticmethod
+    def _inward_normal(p: np.ndarray, q: np.ndarray, center: np.ndarray) -> np.ndarray:
+        """Kenarın, dörtgenin içine bakan birim normali."""
+        normal = np.array([p[1] - q[1], q[0] - p[0]], dtype=np.float32)
+        normal /= max(float(np.hypot(*normal)), 1e-6)
+        return -normal if np.dot(center - (p + q) / 2, normal) < 0 else normal
+
     def _side_support(
-        self, ctx: dict, paper: np.ndarray, p: np.ndarray, q: np.ndarray, center: np.ndarray,
+        self, grad: dict, paper: np.ndarray, p: np.ndarray, q: np.ndarray, center: np.ndarray,
         coarse: bool = False,
     ) -> float:
         """Bir kenarın gerçek kağıt sınırı olma kanıtı (0-1).
@@ -330,47 +395,82 @@ class DocumentDetector:
           mutlak olarak güçlü mü? (yazı/doku rastgele yönlüdür, elenir)
         - Renk ayrımı: içerisi kağıt rengine yakın, dışarısı uzak mı?
         """
-        lab = ctx["lab"]
-        length = float(np.linalg.norm(q - p))
-        n = max(int(length / (12 if coarse else 4)), 6)
-        t = np.linspace(0.08, 0.92, n)[:, None]
-        pts = p + (q - p) * t
-        normal = np.array([-(q[1] - p[1]), q[0] - p[0]], dtype=np.float32) / max(length, 1e-6)
-        if np.dot(center - (p + q) / 2, normal) < 0:
-            normal = -normal
-        tangent = np.array([normal[1], -normal[0]], dtype=np.float32)
+        lab = grad["lab"]
+        n = max(int(np.linalg.norm(q - p) / (12 if coarse else 4)), 6)
+        pts = p + (q - p) * np.linspace(0.08, 0.92, n)[:, None]
+        normal = self._inward_normal(p, q, center)
 
-        aligned = np.zeros(n, dtype=bool)
-        for off in ((-2, 0, 2) if coarse else range(-3, 4)):
-            s = pts + normal * off
-            gx = self._sample(ctx["gx"], s)
-            gy = self._sample(ctx["gy"], s)
-            along = np.sqrt(np.sum((gx * normal[0] + gy * normal[1]) ** 2, axis=1))
-            across = np.sqrt(np.sum((gx * tangent[0] + gy * tangent[1]) ** 2, axis=1))
-            aligned |= (along > 24.0) & (along > 1.5 * across)
-        edge_term = float(np.mean(aligned))
+        near = pts + normal * np.arange(-2 if coarse else -3, 4, 2 if coarse else 1)[:, None, None]
+        gx, gy = self._sample(grad["gx"], near), self._sample(grad["gy"], near)
+        along = np.sum((gx * normal[0] + gy * normal[1]) ** 2, axis=-1)
+        across = np.sum((gx * normal[1] - gy * normal[0]) ** 2, axis=-1)
+        edge_term = float(((along > 24.0 ** 2) & (along > 1.5 ** 2 * across)).any(axis=0).mean())
 
-        offsets = (7.0,) if coarse else (4.0, 7.0, 10.0)
-        gain = np.zeros(n, dtype=np.float32)
-        for off in offsets:
-            d_in = np.linalg.norm(self._sample(lab, pts + normal * off) - paper, axis=1)
-            d_out = np.linalg.norm(self._sample(lab, pts - normal * off) - paper, axis=1)
-            gain += np.clip((d_out - d_in) / 15.0, 0.0, 1.0)
-        color_term = float(np.mean(gain / len(offsets)))
+        step = normal * np.array((7.0,) if coarse else (4.0, 7.0, 10.0))[:, None, None]
+        d_in = np.linalg.norm(self._sample(lab, pts + step) - paper, axis=-1)
+        d_out = np.linalg.norm(self._sample(lab, pts - step) - paper, axis=-1)
+        color_term = float(np.clip((d_out - d_in) / 15.0, 0.0, 1.0).mean())
         return 0.6 * edge_term + 0.4 * color_term
+
+    def _clipped_side_support(
+        self, grad: dict, closed_lab: np.ndarray, paper: np.ndarray, p: np.ndarray, q: np.ndarray,
+        center: np.ndarray, coarse: bool,
+    ) -> float:
+        """Bir kısmı kadraj sınırına dayanan kenarın kanıtı.
+
+        Eğik duran belgenin kenarı görüntü sınırında başlayıp içeri girebilir. Sınıra
+        dayanan kısımda bakılacak bir "dışarısı" yoktur; o kısım kağıdın sınıra kadar
+        sürmesine, kalan kısım normal kenar kanıtına göre puanlanır.
+        """
+        h, w = closed_lab.shape[:2]
+        normal = self._inward_normal(p, q, center)
+        t = np.linspace(0.08, 0.92, max(int(np.linalg.norm(q - p) / 12), 6))
+        pts = p + (q - p) * t[:, None]
+        beyond = pts - normal * 5.0
+        cut = ((beyond < 0) | (beyond > (w - 1, h - 1))).any(axis=1)
+        share = float(cut.mean())
+        if share < 0.15:
+            return self._side_support(grad, paper, p, q, center, coarse)
+        dist = np.linalg.norm(self._sample(closed_lab, pts[cut] + normal * 6.0) - paper, axis=1)
+        continues = 0.4 * float(np.clip(1.0 - (dist - 5.0) / 20.0, 0.0, 1.0).mean())
+        if share > 0.85:
+            return continues
+        free = t[~cut]
+        a, b = (np.float32(p + (q - p) * x) for x in (max(free[0] - 0.08, 0.0), min(free[-1] + 0.08, 1.0)))
+        return share * continues + (1 - share) * self._side_support(grad, paper, a, b, center, coarse)
 
     def _border_continuity(
         self, lab: np.ndarray, paper: np.ndarray, p: np.ndarray, q: np.ndarray, center: np.ndarray
     ) -> float:
         """Görüntü sınırına dayanan kenar: kağıt gerçekten kadrajın dışına mı taşıyor?"""
-        length = float(np.linalg.norm(q - p))
-        n = max(int(length / 4), 8)
+        n = max(int(np.linalg.norm(q - p) / 4), 8)
         pts = p + (q - p) * np.linspace(0.08, 0.92, n)[:, None]
-        normal = np.array([-(q[1] - p[1]), q[0] - p[0]], dtype=np.float32) / max(length, 1e-6)
-        if np.dot(center - (p + q) / 2, normal) < 0:
-            normal = -normal
-        d_in = np.linalg.norm(self._sample(lab, pts + normal * 6.0) - paper, axis=1)
+        inside = pts + self._inward_normal(p, q, center) * 6.0
+        d_in = np.linalg.norm(self._sample(lab, inside) - paper, axis=1)
         return float(np.mean(np.clip(1.0 - d_in / 15.0, 0.0, 1.0)))
+
+    def _side_supports(self, quad: np.ndarray, paper: np.ndarray, ctx: dict, coarse: bool = False):
+        """Dört kenarın kanıtı ve hangilerinin görüntü sınırı sayıldığı."""
+        lab = ctx["lab"]
+        h, w = lab.shape[:2]
+        center = quad.mean(axis=0)
+        supports, on_border = [], []
+        for i in range(4):
+            p, q = quad[i], quad[(i + 1) % 4]
+            near_border = self._on_border(p, q, w, h, max(0.02 * max(w, h), 5.0))
+            support = 0.0
+            if not near_border or not self._on_border(p, q, w, h, 3.0):
+                # Sınırla kağıt arasında ince bir zemin şeridi kaldığında kapama bu
+                # şeridi doldurur; böyle kenarların kanıtı kapanmamış görüntüdedir.
+                grad = ctx["raw"] if near_border else ctx
+                support = self._clipped_side_support(grad, lab, paper, p, q, center, coarse)
+            if near_border:
+                continues = 0.4 * self._border_continuity(lab, paper, p, q, center)
+                near_border = support <= max(continues, 0.3)
+                support = continues if near_border else support
+            supports.append(support)
+            on_border.append(near_border)
+        return supports, on_border
 
     def _score(self, quad: np.ndarray, ctx: dict, coarse: bool = False) -> float:
         lab = ctx["lab"]
@@ -394,24 +494,10 @@ class DocumentDetector:
             if abs(cos) > 0.5:
                 return -1.0
 
-        # Kağıt rengi: dörtgenin iç bölgesine bilineer yayılmış örnek ızgarasının medyanı.
-        u, v = np.meshgrid(np.linspace(0.1, 0.9, 15), np.linspace(0.1, 0.9, 15))
-        u, v = u.reshape(-1, 1), v.reshape(-1, 1)
-        grid = (1 - u) * (1 - v) * tl + u * (1 - v) * tr + u * v * br + (1 - u) * v * bl
-        paper = np.median(self._sample(lab, grid), axis=0)
-        center = quad.mean(axis=0)
-
-        tol = 0.02 * max(w, h)
-        supports, border_sides, outside = [], 0, []
-        for i in range(4):
-            p, q = quad[i], quad[(i + 1) % 4]
-            if self._on_border(p, q, w, h, tol):
-                border_sides += 1
-                supports.append(0.4 * self._border_continuity(lab, paper, p, q, center))
-            else:
-                supports.append(self._side_support(ctx, paper, p, q, center, coarse))
-                outside.append(self._outside_lightness(lab, p, q, center))
-        if border_sides >= 3:
+        # Kağıt rengi: dörtgenin iç bölgesine yayılmış örnek ızgarasının medyanı.
+        paper = np.median(self._sample(lab, self._grid(quad, 15, 0.1)), axis=0)
+        supports, on_border = self._side_supports(quad, paper, ctx, coarse)
+        if sum(on_border) >= 3:
             return -1.0
         score = 0.6 * float(np.mean(supports)) + 0.25 * float(np.min(supports)) + 0.15 * np.sqrt(area_ratio)
 
@@ -420,23 +506,142 @@ class DocumentDetector:
         # masa) kağıt değil, kağıdın çevresindeki bir bölgedir. Renkli kağıtlar
         # (pembe makbuz) beyaz örtüden biraz koyu olabildiği için ceza ancak
         # büyük farkta ve içi gerçekten koyuysa başlar.
-        if outside:
-            darker = float(np.median(np.concatenate(outside))) - float(paper[0])
-            if darker > 10.0:
-                score *= float(np.clip(1.0 - (darker - 30.0) / 50.0, 0.4, 1.0))
-                score *= float(np.clip((paper[0] - 60.0) / 60.0, 0.4, 1.0))
+        center = quad.mean(axis=0)
+        outside = [self._outside_lightness(lab, quad[i], quad[(i + 1) % 4], center)
+                   for i in range(4) if not on_border[i]]
+        darker = float(np.median(np.concatenate(outside))) - float(paper[0])
+        if darker > 10.0:
+            score *= float(np.clip(1.0 - (darker - 30.0) / 50.0, 0.4, 1.0))
+            score *= float(np.clip((paper[0] - 60.0) / 60.0, 0.4, 1.0))
         return score
 
     def _outside_lightness(
         self, lab: np.ndarray, p: np.ndarray, q: np.ndarray, center: np.ndarray
     ) -> np.ndarray:
         """Kenarın hemen dışındaki şeridin L (aydınlık) değerleri."""
-        length = float(np.linalg.norm(q - p))
-        pts = p + (q - p) * np.linspace(0.1, 0.9, max(int(length / 8), 6))[:, None]
-        normal = np.array([-(q[1] - p[1]), q[0] - p[0]], dtype=np.float32) / max(length, 1e-6)
-        if np.dot(center - (p + q) / 2, normal) < 0:
-            normal = -normal
-        return np.concatenate([self._sample(lab, pts - normal * off)[:, 0] for off in (8.0, 14.0)])
+        n = max(int(np.linalg.norm(q - p) / 8), 6)
+        pts = p + (q - p) * np.linspace(0.1, 0.9, n)[:, None]
+        normal = self._inward_normal(p, q, center)
+        return self._sample(lab, pts - normal * np.array((8.0, 14.0))[:, None, None])[..., 0].ravel()
+
+    # ------------------------------------------------------------------
+    # Aşama 4: Kenarları yerine oturtma
+    # ------------------------------------------------------------------
+
+    def _side_lines(self, quad: np.ndarray) -> list:
+        return [self._line_through(quad[i], quad[(i + 1) % 4]) for i in range(4)]
+
+    def _quad_of(self, lines: list, shape: tuple, margin: float) -> np.ndarray | None:
+        """Üst, sağ, alt, sol doğrularının kesişimlerinden dörtgen; kadrajdan taşıyorsa ``None``."""
+        h, w = shape[:2]
+        points = self._intersections(lines, lines)
+        quad = np.float32([points[i - 1, i] for i in range(4)])
+        limit = np.float32([w - 1, h - 1])
+        if not np.isfinite(quad).all() or (quad < -margin).any() or (quad > limit + margin).any():
+            return None
+        return np.clip(quad, 0, limit)
+
+    def _refit_sides(self, quad: np.ndarray, grad: dict) -> np.ndarray:
+        """Her kenarı, 14 piksel yakınındaki en güçlü geçişe yeniden oturtur."""
+        quad = order_corners(quad)
+        gx, gy = grad["gx"], grad["gy"]
+        h, w = gx.shape[:2]
+        lines = self._side_lines(quad)
+        t, offsets = np.linspace(0.04, 0.96, 48)[:, None], np.arange(-14, 15)
+        for i in range(4):
+            p, q = quad[i], quad[(i + 1) % 4]
+            if self._on_border(p, q, w, h, 0.02 * max(w, h)) or np.linalg.norm(q - p) < 20:
+                continue
+            normal = self._inward_normal(p, q, quad.mean(axis=0))
+            near = (p + (q - p) * t)[:, None] + normal * offsets[:, None]
+            strength = np.sum((self._sample(gx, near) * normal[0] + self._sample(gy, near) * normal[1]) ** 2, axis=-1)
+            strength[((near < 0) | (near > (w - 1, h - 1))).any(axis=-1)] = 0.0
+            best = strength.argmax(axis=1)
+            strong = strength.max(axis=1) > 24.0 ** 2
+            if strong.sum() < 12:
+                continue
+            fit = self._fit_line(near[np.arange(len(near)), best][strong], tol=2.5)
+            if fit is not None and fit[2] >= 10:
+                lines[i] = fit[:2]
+        moved = self._quad_of(lines, (h, w), margin=40.0)
+        return quad if moved is None or np.abs(moved - quad).max() > 40 else moved
+
+    def _refine(self, quad: np.ndarray, score: float, ctx: dict) -> tuple[float, np.ndarray]:
+        """Kenar oturtmayı puan yükseldiği sürece (en çok üç kez) yineler."""
+        for _ in range(3):
+            moved = self._refit_sides(quad, ctx)
+            moved_score = self._score(moved, ctx)
+            if moved_score <= score + 1e-3:
+                break
+            quad, score = moved, moved_score
+        return score, quad
+
+    def _extended_to_border(self, quad: np.ndarray, shape: tuple) -> list[np.ndarray]:
+        """Bir kenarı en yakın görüntü sınırına taşınmış türevler.
+
+        Kadraj dışına taşan belgede sayfa içindeki bir çizgi (koçan, katlanma) kenar
+        sanılabilir; gerçek kenar ise sınırın kendisidir.
+        """
+        h, w = shape[:2]
+        borders = [(0.0, np.pi / 2), (w - 1.0, 0.0), (h - 1.0, np.pi / 2), (0.0, 0.0)]  # üst, sağ, alt, sol
+        lines, out = self._side_lines(quad), []
+        for i in range(4):
+            axis = (i + 1) % 2
+            middle = float((quad[i] + quad[(i + 1) % 4])[axis] / 2)
+            if 3.0 <= abs(middle - borders[i][0]) <= 0.3 * (w, h)[axis]:
+                moved = self._quad_of(lines[:i] + [borders[i]] + lines[i + 1:], shape, margin=2.0)
+                if moved is not None:
+                    out.append(moved)
+        return out
+
+    def _slide_sides(self, quad: np.ndarray, score: float, ctx: dict) -> np.ndarray:
+        """Kenarları komşu kenarlar boyunca büyükten küçüğe adımlarla kaydırıp puanı yükseltir."""
+        h, w = ctx["lab"].shape[:2]
+        quad = order_corners(quad)
+        for step in (24.0, 12.0, 6.0, 3.0):
+            for i in range(4):
+                j = (i + 1) % 4
+                if self._on_border(quad[i], quad[j], w, h, 3.0):
+                    continue
+                along = np.stack([quad[i] - quad[i - 1], quad[j] - quad[(i + 2) % 4]])
+                along *= step / np.maximum(np.linalg.norm(along, axis=1, keepdims=True), 1e-6)
+                base = quad
+                for move in ((1, 1), (-1, -1), (1, 0), (-1, 0), (0, 1), (0, -1)):
+                    trial = base.copy()
+                    trial[[i, j]] = np.clip(base[[i, j]] + along * np.float32(move)[:, None], 0, (w - 1, h - 1))
+                    trial_score = self._score(trial, ctx)
+                    if trial_score > score + 5e-3:
+                        quad, score = trial, trial_score
+        return quad
+
+    def _raw_support(self, quad: np.ndarray, ctx: dict) -> float:
+        """Kenarların kapanmamış görüntüdeki ortalama kanıtı."""
+        h, w = ctx["lab"].shape[:2]
+        paper = np.median(self._sample(ctx["lab"], self._grid(quad, 11, 0.1)), axis=0)
+        sides = [(quad[i], quad[(i + 1) % 4]) for i in range(4)]
+        supports = [self._side_support(ctx["raw"], paper, p, q, quad.mean(axis=0))
+                    for p, q in sides if not self._on_border(p, q, w, h, 3.0)]
+        return float(np.mean(supports)) if supports else 0.0
+
+    def _polish(self, quad: np.ndarray, ctx: dict) -> np.ndarray:
+        """Seçilen dörtgeni kapanmamış görüntüdeki kenarlara oturtur.
+
+        Kapama köşeleri yuvarlar ve kenarı birkaç piksel kaydırır; kenarın tam yeri
+        kapanmamış görüntüdedir.
+        """
+        quad = order_corners(quad)
+        support, min_score = self._raw_support(quad, ctx), self._score(quad, ctx) - 0.05
+        for _ in range(2):
+            moved = self._refit_sides(quad, ctx["raw"])
+            moved_support = self._raw_support(moved, ctx)
+            if moved_support <= support + 5e-3 or self._score(moved, ctx) < min_score:
+                break
+            quad, support = moved, moved_support
+        return quad
+
+    # ------------------------------------------------------------------
+    # Aşama 5: Belgenin dış sınırını seçme
+    # ------------------------------------------------------------------
 
     def _sits_on_paper(self, inner: np.ndarray, outer: np.ndarray, lab: np.ndarray) -> bool:
         """İç dörtgen, dış dörtgenin kağıt yüzeyi üzerine basılmış bir blok mu?
@@ -446,19 +651,13 @@ class DocumentDetector:
         üzerinde durduğu kağıttan koyudur. Belgenin yanındaki masa veya duvar ise
         belgeden koyu olduğundan bu testi geçemez.
         """
-        def grid_of(quad: np.ndarray, n: int, lo: float = 0.04) -> np.ndarray:
-            tl, tr, br, bl = order_corners(quad)
-            u, v = np.meshgrid(np.linspace(lo, 1 - lo, n), np.linspace(lo, 1 - lo, n))
-            u, v = u.reshape(-1, 1), v.reshape(-1, 1)
-            return (1 - u) * (1 - v) * tl + u * (1 - v) * tr + u * v * br + (1 - u) * v * bl
-
         poly = inner.reshape(-1, 1, 2)
-        ring = np.array([p for p in grid_of(outer, 30)
+        ring = np.array([p for p in self._grid(order_corners(outer), 30, 0.04)
                          if cv2.pointPolygonTest(poly, (float(p[0]), float(p[1])), True) < -4])
         if len(ring) < 20:
             return False
         colors = self._sample(lab, ring)
-        inner_colors = self._sample(lab, grid_of(inner, 15, 0.1))
+        inner_colors = self._sample(lab, self._grid(order_corners(inner), 15, 0.1))
         # Halkanın çoğu iç dörtgenle aynı kağıt rengindeyse iç dörtgen kağıdın
         # bir parçasıdır (katlanma çizgisinde veya barkod şeridinde kesilmiş
         # yarım belge). Halkada barkod/QR blokları kaldığından oran düşük tutulur;
@@ -471,9 +670,118 @@ class DocumentDetector:
             return False
         return paper[0] >= float(np.median(inner_colors[:, 0])) + 15.0
 
+    def _sides_continue(self, inner: np.ndarray, outer: np.ndarray, ctx: dict) -> bool:
+        """İç dörtgenin karşılıklı iki kenarı, dış dörtgene kadar dümdüz sürüyor mu?
+
+        Katlanma çizgisi, renkli baskı bandı veya gölge sınırı sayfayı bölüp tek
+        parçasını kusursuz bir dörtgen gibi gösterebilir. Ancak kağıdın yan kenarları
+        bölünme yerinde bitmez; devam ediyorlarsa belge de devam ediyordur. Sayfanın
+        ortasındaki bir tablo veya reklamın kenarları ise kağıdınkiyle çakışmaz.
+        """
+        inner, outer = order_corners(inner), order_corners(outer)
+        lab, center = ctx["lab"], outer.mean(axis=0)
+        h, w = lab.shape[:2]
+        paper = np.median(self._sample(lab, self._grid(outer, 15, 0.1)), axis=0)
+        supports, on_border = self._side_supports(outer, paper, ctx)
+        for i in (0, 1):
+            shared = []
+            for k in (i, i + 2):
+                rho, theta = self._line_through(outer[k], outer[(k + 1) % 4])
+                gap = np.abs(inner[[k, (k + 1) % 4]] @ (np.cos(theta), np.sin(theta)) - rho).max()
+                shared.append(gap < 0.015 * max(h, w) and not on_border[k])
+            if not all(shared):
+                continue
+            # Ortak olmayan iki kenarın dışarı kaydığı yerde yan kenarlar sürüyor mu?
+            grown = []
+            for free in (i + 1, (i + 3) % 4):
+                far, near = outer[[free, (free + 1) % 4]], inner[[free, (free + 1) % 4]]
+                if np.linalg.norm(far - near, axis=1).max() < 12:
+                    continue
+                strip = near + (far - near) * np.array((0.3, 0.5, 0.7))[:, None, None]
+                strip = strip[:, :1] + (strip[:, 1:] - strip[:, :1]) * np.linspace(0.1, 0.9, 20)[:, None]
+                color = np.median(self._sample(lab, strip).reshape(-1, 3), axis=0)
+                sides = [self._side_support(ctx, color, a, b, center) for a, b in zip(near, far)]
+                grown.append(min(sides) >= 0.6 and (on_border[free] or supports[free] >= 0.45))
+            if grown and all(grown):
+                return True
+        return False
+
+    def _outer_boundary(self, scored: list, ctx: dict) -> tuple[float, np.ndarray]:
+        """En iyi adaydan başlayıp belgenin dış sınırına ulaşır.
+
+        Belge içindeki bloklar (reklam, tablo, logo) ve katlanma çizgisiyle bölünmüş
+        sayfa parçaları da güçlü dörtgenlerdir. En iyi adayı kapsayan daha büyük aday,
+        iç dörtgen onun kağıdına basılmış bir bloksa ya da yan kenarları ona kadar
+        sürüyorsa belgenin dış sınırıdır. Kural adım adım tekrarlanır: birkaç kez katlanmış uzun bir makbuzda her katlanma
+        çizgisi ayrı bir kenar gibi göründüğünden dış sınıra tek adımda varılamaz.
+        İlk adımdan sonra dış aday tek başına da belge sayılacak puanda olmalıdır.
+        """
+        score, quad = max(scored, key=lambda x: x[0])
+        for step in range(3):
+            floor = self.full_frame_score if step else 0.0
+            area = cv2.contourArea(quad.reshape(-1, 1, 2))
+            outer = []
+            for s, qd in scored:
+                poly = qd.reshape(-1, 1, 2)
+                if s < max(0.5 * score, floor) or cv2.contourArea(poly) <= area * 1.15:
+                    continue
+                overlap, _ = cv2.intersectConvexConvex(quad.reshape(-1, 1, 2), poly)
+                if overlap < 0.9 * area:
+                    continue
+                printed = s >= 0.7 * score and self._sits_on_paper(quad, qd, ctx["lab"])
+                if printed or self._sides_continue(quad, qd, ctx):
+                    outer.append((s, qd))
+            if not outer:
+                break
+            score, quad = max(outer, key=lambda x: x[0])
+        return score, quad
+
     # ------------------------------------------------------------------
     # Genel API
     # ------------------------------------------------------------------
+
+    def _candidates(self, small: np.ndarray, closed: np.ndarray) -> list[np.ndarray]:
+        """Bütün kaynakların adayları; neredeyse aynı olanlar tekilleştirilir."""
+        area = small.shape[0] * small.shape[1]
+        small_lab, closed_lab = (cv2.cvtColor(im, cv2.COLOR_BGR2LAB) for im in (small, closed))
+        unique = {}
+        for quad in (self._edge_candidates(closed, closed_lab, area)
+                     + self._region_candidates(closed, closed_lab, area)
+                     + self._line_candidates(small, closed)
+                     + self._edge_candidates(small, small_lab, area)
+                     + self._curve_candidates(small)):
+            quad = order_corners(quad)
+            unique.setdefault(tuple(np.round(quad / 4).astype(int).ravel()), quad)
+        return list(unique.values())
+
+    def _rank(self, candidates: list, ctx: dict) -> list[tuple[float, np.ndarray]]:
+        """Adayları puanlar; en iyilerin kenarlarını oturtup sınıra uzatılmış türevlerini ekler.
+
+        Önce seyrek örneklemeyle eleme yapılır, tam puan en iyi 30 adaya hesaplanır.
+        """
+        coarse = sorted(candidates, key=lambda qd: -self._score(qd, ctx, coarse=True))
+        scored = [(self._score(qd, ctx), qd) for qd in coarse[:30]]
+        scored = [(s, qd) for s, qd in scored if s > 0]
+        scored += [self._refine(qd, s, ctx) for s, qd in scored]
+        for _, quad in sorted(scored, key=lambda x: -x[0])[:3]:
+            for moved in self._extended_to_border(quad, ctx["lab"].shape):
+                score = self._score(moved, ctx)
+                if score > 0:
+                    scored.append(self._refine(moved, score, ctx))
+        return self._without_small_objects(scored, ctx["lab"].shape)
+
+    @staticmethod
+    def _without_small_objects(scored: list, shape: tuple) -> list:
+        """Görüntünün %8'inden küçük adayları, yakın puanlı daha büyük bir aday varsa eler.
+
+        Uzaktan çekilmiş fiş küçük olabilir; ancak masadaki renkli bir kart veya kalem
+        kutusu da küçük ve çok net bir dörtgendir. Fotoğrafı çekilen nesne büyük olandır.
+        """
+        large = [(s, qd) for s, qd in scored
+                 if cv2.contourArea(qd.reshape(-1, 1, 2)) >= 0.08 * shape[0] * shape[1]]
+        if large and max(s for s, _ in large) >= max(s for s, _ in scored) - 0.3:
+            return large
+        return scored
 
     def detect(self, image: np.ndarray) -> dict:
         """Belgenin dört köşesini bulur; güvenilir sınır yoksa tam kareyi döner.
@@ -489,61 +797,20 @@ class DocumentDetector:
             )
         small, scale = resize_with_aspect(image, self.max_dim)
         h, w = small.shape[:2]
-        area = h * w
-
         closed = self._apply_morphological_closing(small)
-        closed_lab = cv2.cvtColor(closed, cv2.COLOR_BGR2LAB)
-        ctx = self._prepare_scoring(closed_lab)
+        ctx = self._prepare_scoring(small, closed)
+        scored = self._rank(self._candidates(small, closed), ctx)
 
-        cands = (self._edge_candidates(closed, closed_lab, area)
-                 + self._region_candidates(closed, closed_lab, area)
-                 + self._line_candidates(small, closed, area))
-
-        unique = {}
-        for quad in cands:
-            quad = order_corners(quad)
-            unique.setdefault(tuple(np.round(quad / 4).astype(int).ravel()), quad)
-
-        # İki aşamalı puanlama: seyrek örneklemeyle eleme, en iyi 30 adaya tam puan.
-        coarse = sorted(unique.values(), key=lambda qd: -self._score(qd, ctx, coarse=True))
-        scored = [(self._score(qd, ctx), qd) for qd in coarse[:30]]
-        scored = [(s, qd) for s, qd in scored if s > 0]
-        best_quad, best_score, quad_score = None, -1.0, -1.0
-        if scored:
-            best_score, best_quad = max(scored, key=lambda x: x[0])
-            # Belge içindeki bloklar (reklam, tablo, logo) da güçlü dörtgenlerdir;
-            # en iyi adayı kapsayan ve yakın puanlı daha büyük aday belgenin dış sınırıdır.
-            # Kural adım adım tekrarlanır: birkaç kez katlanmış uzun bir makbuzda her
-            # katlanma çizgisi ayrı bir kenar gibi göründüğünden dış sınıra tek adımda varılamaz.
-            # İlk adımdan sonra dış aday tek başına da belge sayılacak puanda olmalıdır.
-            inner_quad, inner_score = best_quad, best_score
-            for step in range(3):
-                min_score = 0.7 * inner_score
-                if step:
-                    min_score = max(min_score, self.full_frame_score)
-                inner_area = cv2.contourArea(inner_quad.reshape(-1, 1, 2))
-                outer = []
-                for s, qd in scored:
-                    poly = qd.reshape(-1, 1, 2)
-                    if s < min_score or cv2.contourArea(poly) <= inner_area * 1.15:
-                        continue
-                    overlap, _ = cv2.intersectConvexConvex(inner_quad.reshape(-1, 1, 2), poly)
-                    if overlap >= 0.9 * inner_area and self._sits_on_paper(inner_quad, qd, ctx["lab"]):
-                        outer.append((s, qd))
-                if not outer:
-                    break
-                inner_score, inner_quad = max(outer, key=lambda x: x[0])
-            best_quad, quad_score = inner_quad, inner_score
-
-        full_frame = best_quad is None or best_score < self.full_frame_score
+        score = max((s for s, _ in scored), default=-1.0)
+        full_frame = score < self.full_frame_score
         if full_frame:
-            corners_small = np.array(
-                [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]], dtype=np.float32
-            )
+            corners_small = np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
         else:
-            corners_small = order_corners(best_quad)
-            corners_small[:, 0] = np.clip(corners_small[:, 0], 0, w - 1)
-            corners_small[:, 1] = np.clip(corners_small[:, 1], 0, h - 1)
+            quad_score, quad = self._outer_boundary(scored, ctx)
+            if quad_score >= score:  # Dış sınır kuralı başka dörtgene geçmediyse
+                quad = self._slide_sides(quad, quad_score, ctx)
+            corners_small = self._polish(quad, ctx)
+            score = self._score(corners_small, ctx)
 
         return {
             "corners": corners_small / scale,
@@ -552,5 +819,5 @@ class DocumentDetector:
             "small_image": small,
             "scale": scale,
             "fallback_used": full_frame,
-            "score": best_score if full_frame else quad_score,
+            "score": score,
         }

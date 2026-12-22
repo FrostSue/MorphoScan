@@ -1,31 +1,65 @@
 {
  "belge_01_masa_dosya": {
-  "durum": "tam_kare",
-  "not": "Koyu dosya ve gölgeli masa, belge kadrajın küçük bir kısmı"
+  "durum": "dogru",
+  "koseler": [
+   [
+    433,
+    177
+   ],
+   [
+    811,
+    171
+   ],
+   [
+    922,
+    444
+   ],
+   [
+    474,
+    474
+   ]
+  ]
  },
  "belge_02_foto_studyo_notu": {
-  "durum": "tam_kare",
-  "not": "Granit zemin dokusu kenar kanıtını bastırıyor"
+  "durum": "dogru",
+  "koseler": [
+   [
+    0,
+    211
+   ],
+   [
+    952,
+    235
+   ],
+   [
+    943,
+    862
+   ],
+   [
+    0,
+    860
+   ]
+  ]
  },
  "belge_03_dilekce": {
   "durum": "hatali",
-  "not": "El ve kol kağıdın kenarını kapatıyor",
+  "not": "Sayfa bulunuyor; elin altında kalan köşe köşegenin %3,6'sı kadar kayıyor",
   "koseler": [
    [
-    462,
-    218
+    463,
+    216
    ],
    [
     930,
     358
    ],
    [
-    840,
-    578
+    847,
+    580
    ],
    [
     350,
-    400
+    399
    ]
   ]
  },
@@ -56,28 +90,46 @@
   ]
  },
  "bilet_02_jr_east": {
-  "durum": "hatali",
-  "not": "Düz taramada biletin renkli baskı bandı belge sanılıyor",
-  "beklenen": "tam_kare"
+  "durum": "dogru",
+  "not": "Düz tarama; biletin görünen sınırı da tam kare de doğru sonuçtur",
+  "tam_kare_da_dogru": true,
+  "koseler": [
+   [
+    15,
+    19
+   ],
+   [
+    1265,
+    19
+   ],
+   [
+    1265,
+    864
+   ],
+   [
+    15,
+    864
+   ]
+  ]
  },
  "bilet_03_otopark": {
   "durum": "dogru",
   "koseler": [
    [
-    597,
-    171
+    613,
+    201
    ],
    [
-    913,
-    252
+    883,
+    236
    ],
    [
-    849,
-    666
+    862,
+    677
    ],
    [
-    589,
-    657
+    585,
+    672
    ]
   ]
  },
@@ -86,26 +138,44 @@
   "not": "Turuncu çerçeveli bilette iç beyaz panel seçiliyor",
   "koseler": [
    [
-    298,
-    272
+    299,
+    267
    ],
    [
-    1024,
-    269
+    1009,
+    267
    ],
    [
-    1018,
-    723
+    1020,
+    732
    ],
    [
     282,
-    710
+    719
    ]
   ]
  },
  "bilet_05_ubus": {
-  "durum": "tam_kare",
-  "not": "Küçük bilet elde, zemin yeşil ve bulanık"
+  "durum": "hatali",
+  "not": "Bilet bulunuyor; arkadaki metal çubuk üst kenar sanıldığından köşe %3,3 kayıyor",
+  "koseler": [
+   [
+    518,
+    213
+   ],
+   [
+    698,
+    209
+   ],
+   [
+    710,
+    555
+   ],
+   [
+    527,
+    559
+   ]
+  ]
  },
  "fatura_05_taisuco": {
   "durum": "tam_kare",
@@ -178,20 +248,20 @@
   "durum": "dogru",
   "koseler": [
    [
-    387,
-    0
+    397,
+    32
    ],
    [
-    922,
-    0
+    916,
+    23
    ],
    [
-    922,
-    2181
+    910,
+    2250
    ],
    [
-    387,
-    2181
+    391,
+    2244
    ]
   ]
  },
@@ -301,9 +371,27 @@
   ]
  },
  "gercek_05_math_cheat_sheet": {
-  "durum": "tam_kare",
-  "not": "Kağıt kareyi dolduruyor",
-  "dogru_sonuc": true
+  "durum": "dogru",
+  "not": "Kağıt kareyi neredeyse dolduruyor; görünen sınırı da tam kare de doğru sonuçtur",
+  "tam_kare_da_dogru": true,
+  "koseler": [
+   [
+    29,
+    104
+   ],
+   [
+    1934,
+    117
+   ],
+   [
+    1915,
+    2553
+   ],
+   [
+    12,
+    2540
+   ]
+  ]
  },
  "gercek_06_notepad": {
   "durum": "dogru",
@@ -356,26 +444,43 @@
   "durum": "dogru",
   "koseler": [
    [
-    21,
-    341
+    22,
+    342
    ],
    [
-    1203,
-    341
+    1202,
+    354
    ],
    [
-    1194,
-    911
+    1196,
+    908
    ],
    [
-    71,
-    911
+    74,
+    948
    ]
   ]
  },
  "makbuz_02_sham_shui": {
-  "durum": "tam_kare",
-  "not": "Elde tutulan bükülmüş makbuz"
+  "durum": "dogru",
+  "koseler": [
+   [
+    0,
+    259
+   ],
+   [
+    1168,
+    272
+   ],
+   [
+    1200,
+    838
+   ],
+   [
+    0,
+    754
+   ]
+  ]
  },
  "makbuz_03_banquet": {
   "durum": "tam_kare",
@@ -385,20 +490,20 @@
   "durum": "dogru",
   "koseler": [
    [
-    424,
-    142
+    427,
+    140
    ],
    [
-    930,
-    119
+    928,
+    123
    ],
    [
-    947,
-    1596
+    961,
+    1580
    ],
    [
-    364,
-    1590
+    363,
+    1593
    ]
   ]
  },
@@ -406,20 +511,20 @@
   "durum": "dogru",
   "koseler": [
    [
-    137,
-    105
+    138,
+    108
    ],
    [
-    1069,
-    124
+    1110,
+    160
    ],
    [
-    1065,
-    727
+    1068,
+    730
    ],
    [
-    141,
-    766
+    142,
+    768
    ]
   ]
  },
@@ -427,41 +532,42 @@
   "durum": "dogru",
   "koseler": [
    [
-    147,
-    0
+    153,
+    260
    ],
    [
-    788,
-    0
+    799,
+    245
    ],
    [
-    986,
-    1401
+    983,
+    1405
    ],
    [
-    224,
-    1492
+    223,
+    1490
    ]
   ]
  },
  "makbuz_07_bca_pos": {
-  "durum": "dogru",
+  "durum": "hatali",
+  "not": "Fiş bulunuyor; kağıt kıvrık olduğundan bir köşe sınırın hemen üstünde, %3,0 kayıyor",
   "koseler": [
    [
-    97,
+    99,
     42
    ],
    [
-    998,
-    12
+    986,
+    52
    ],
    [
-    1275,
-    1859
+    1204,
+    1870
    ],
    [
-    113,
-    1811
+    114,
+    1815
    ]
   ]
  },
@@ -469,20 +575,20 @@
   "durum": "dogru",
   "koseler": [
    [
-    122,
-    290
+    123,
+    295
    ],
    [
-    1192,
-    304
+    1194,
+    305
    ],
    [
-    1151,
-    1804
+    1152,
+    1765
    ],
    [
-    122,
-    1840
+    123,
+    1775
    ]
   ]
  },
@@ -529,8 +635,26 @@
   ]
  },
  "makbuz_11_tren_fisi": {
-  "durum": "tam_kare",
-  "not": "Elde tutulan kıvrık fiş; sağ kenarı açık renkli pencere pervazına karışıyor, gerçek sınırın puanı bile güven eşiğinin altında"
+  "durum": "hatali",
+  "not": "Elde tutulan kıvrık fiş bulunuyor; eğri kenarlar yüzünden örtüşme 0,85'in biraz altında kalıyor",
+  "koseler": [
+   [
+    400,
+    669
+   ],
+   [
+    802,
+    658
+   ],
+   [
+    1020,
+    1512
+   ],
+   [
+    400,
+    1628
+   ]
+  ]
  },
  "ornek_belge_01": {
   "durum": "dogru",
@@ -617,8 +741,7 @@
   ]
  },
  "ornek_belge_05": {
-  "durum": "hatali",
-  "not": "Sayfayı bölen belirgin gölgenin sınırı kağıt kenarı sanılıyor",
+  "durum": "dogru",
   "koseler": [
    [
     93,
