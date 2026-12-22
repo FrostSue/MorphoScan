@@ -45,7 +45,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 | Kişisel bilgi içeren belge | Belgeyi bulut tabanlı bir uygulamaya yüklemek istenmeyebilir | İnternet bağlantısı kullanmadan, tamamen kendi bilgisayarında işleme |
 | Sıradan bilgisayar | Derin öğrenme modelleri büyük dosyalar ve çoğu zaman GPU ister | GPU ve model dosyası olmadan, görüntü başına yaklaşık bir saniye veya daha kısa süre |
 
-**Ne yapmaz?** Yazıyı metne çevirmez (OCR yoktur) ve PDF üretmez; çıktı PNG veya JPG görüntüdür. Taranan kopya, belgenin aslının yerine geçmez. Zorlandığı fotoğraflar [bilinen sınırlamalar](#bilinen-sınırlamalar) bölümünde açıkça listelenmiştir.
+**Ne yapmaz?** Yazıyı metne çevirmez (OCR yoktur) ve PDF üretmez; çıktı siyah-beyaz bir PNG görüntüdür. Taranan kopya, belgenin aslının yerine geçmez. Zorlandığı fotoğraflar [bilinen sınırlamalar](#bilinen-sınırlamalar) bölümünde açıkça listelenmiştir.
 
 ---
 
@@ -53,8 +53,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 
 - Belge sınırını otomatik bulma: kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran belgeler, renkli kağıtlar ve içinde reklam bloğu olan fişler dahil
 - 4 noktalı perspektif dönüşümü ile eğik çekimi kuşbakışı düz sayfaya çevirme
-- Gölge ve eşit olmayan aydınlatmayı temizleyen siyah-beyaz tarayıcı modu
-- Renkleri koruyan, kontrastı artırılmış renkli mod (CLAHE + keskinleştirme)
+- Gölge ve eşit olmayan aydınlatmayı temizleyen siyah-beyaz tarayıcı çıktısı
 - Güvenilir sınır bulunamazsa fotoğrafı yanlış kırpmak yerine tam kare kullanma ve bunu güven skoruyla bildirme
 - İsteğe bağlı (`--panel`), ara adımları gösteren 6 panelli işlem görseli
 - Tek görüntü ve toplu klasör işleme modları
@@ -131,7 +130,6 @@ Ham Fotoğraf
 │  • Morfolojik arka plan kestirimi ile    │
 │    aydınlatma normalizasyonu             │
 │  • Adaptif Gaussian Eşikleme             │
-│  • Renkli mod: CLAHE + Keskinleştirme    │
 └──────────────┬───────────────────────────┘
                │ düzeltilmiş belge
                ▼
@@ -218,11 +216,8 @@ Bu komut `data/samples/` dizinine 5 adet sentetik, eğik ve gölgeli örnek belg
 ### 4. Tek Görüntü İşleme
 
 ```bash
-# Siyah-beyaz tarayıcı çıktısı (varsayılan)
+# Yalnızca tarama çıktısı
 python main.py --image data/samples/ornek_belge_01.jpg
-
-# Renkli, kontrast iyileştirilmiş çıktı
-python main.py --image data/samples/ornek_belge_01.jpg --mode color
 
 # Ara adımları gösteren 6 panelli işlem görseliyle birlikte
 python main.py --image data/samples/ornek_belge_01.jpg --panel
@@ -234,7 +229,6 @@ Tarama `outputs/taramalar/` klasörüne yazılır. `--panel` verilirse morfoloji
 
 ```bash
 python main.py --batch data/samples/
-python main.py --batch data/samples/ --mode color
 python main.py --batch data/samples/ --panel
 ```
 
