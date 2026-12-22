@@ -25,9 +25,6 @@ build/
 outputs/*
 !outputs/.gitkeep
 
-# Yerel çalışma klasörü (kişisel fotoğraflar ve tarama sonuçları)
-calisma/
-
 # Lisansı depoya uygun olmayan gerçek test fotoğrafları
 data/samples/*
 !data/samples/.gitkeep
