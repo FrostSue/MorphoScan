@@ -270,20 +270,20 @@ Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez
 
 Bir sonucun doğru sayılması için bulunan dörtgenin, belgenin **elle işaretlenmiş** köşeleriyle örtüşmesi (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Kareyi zaten dolduran düz taramalarda kırpmamak da doğru sonuçtur.
 
-Ölçüm iki ayrı fotoğraf grubunda yapılmıştır:
+Ölçüm toplam 64 gerçek fotoğrafla, iki ayrı grupta yapılmıştır:
 
 - **Hiç görülmemiş 30 fotoğraf:** Wikimedia Commons'tan, sonuçlara bakılmadan seçilen kamera fotoğraflarıdır (fiş, bilet, form). Kod tamamlandıktan sonra ölçülmüş ve kod bu fotoğraflara göre ayarlanmamıştır. **Asıl başarı oranı budur.** Seçilen 36 fotoğrafın 6'sı, tek bir belge sayfası göstermediği için program çalıştırılmadan önce ayrılmıştır.
 - **Geliştirmede kullanılan 34 fotoğraf:** Hatalar bu fotoğraflara bakılarak bulunup düzeltildiği için oranları iyimserdir.
 
 ![MorphoScan doğruluk grafiği: hiç görülmemiş 30 fotoğrafın 21'inde (%70), geliştirmede kullanılan 34 fotoğrafın 27'sinde (%79) doğru sonuç](docs/sonuc_grafigi.png)
 
-| Sonuç | Hiç görülmemiş | Geliştirmede kullanılan | Açıklama |
-|---|---|---|---|
-| Belge sınırı doğru bulundu | 17 | 25 | Belge düzleştirilir ve yalnızca kağıt kalır |
-| Tam kare, doğru sonuç | 4 | 2 | Düz taramalar ve kareyi dolduran sayfalar |
-| Tam kare, sınır bulunamadı | 4 | 2 | Belgenin hiçbir parçası kaybolmaz, ancak zemin çıktıda kalır ve eğiklik düzelmez |
-| Yanlış kırpıldı | 5 | 5 | Aşağıdaki sınırlamalar |
-| **Doğru oranı** | **21/30 (%70)** | **27/34 (%79)** | |
+| Sonuç | Hiç görülmemiş | Geliştirmede kullanılan | Toplam | Açıklama |
+|---|---|---|---|---|
+| Belge sınırı doğru bulundu | 17 | 25 | 42 | Belge düzleştirilir ve yalnızca kağıt kalır |
+| Tam kare, doğru sonuç | 4 | 2 | 6 | Düz taramalar ve kareyi dolduran sayfalar |
+| Tam kare, sınır bulunamadı | 4 | 2 | 6 | Belgenin hiçbir parçası kaybolmaz, ancak zemin çıktıda kalır ve eğiklik düzelmez |
+| Yanlış kırpıldı | 5 | 5 | 10 | Aşağıdaki sınırlamalar |
+| **Doğru oranı** | **21/30 (%70)** | **27/34 (%79)** | **48/64 (%75)** | |
 
 Yanlış sayılan 10 fotoğrafın 6'sında belge bulunmuş, ancak bir köşe veya örtüşme kabul sınırını az farkla aşamamıştır; bu çıktılarda belge okunur, yalnızca kenarda ince bir şerit eksik veya fazladır. En zorlu grup form ve dilekçelerdir (9 fotoğrafın 6'sı doğru); makbuz ve biletlerde oran %71'dir. Gruplardaki fotoğraf sayısı az olduğundan bu oranları kesin değil, yön gösteren değerler olarak okumak gerekir.
 
