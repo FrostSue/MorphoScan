@@ -17,7 +17,7 @@ class DocumentDetector:
     3. Her aday, kenarları boyunca hizalı gradyan ve iç/dış renk ayrımı
        ile puanlanır. Belge içindeki baskı blokları (reklam, tablo) kağıt
        üzerinde duran koyu bloklar olarak tanınır ve dış sınır tercih edilir.
-       Hiçbir aday yeterince güçlü değilse belge kareyi dolduruyordur.
+       Hiçbir aday yeterince güçlü değilse fotoğraf kırpılmaz, tam kare döner.
     """
 
     MIN_SIDE = 32  # Bundan küçük görüntüde belge kenarı aranacak kadar piksel yoktur.
