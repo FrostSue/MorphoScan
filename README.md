@@ -277,7 +277,7 @@ Her fotoğrafın sonucu üç gruptan birine girer:
 
 Kısacası sistem işini gerçek fotoğrafların %71'inde tam yapar ve %91'inde (24 + 7 = 31 fotoğraf) belgeye zarar vermez. Bir sınavla kıyaslanırsa 34 sorunun 24'ü doğru, 7'si boş, 3'ü yanlış. 5 sentetik belgenin 4'ü doğru işlenir; birinde sayfayı bölen belirgin gölge kağıt kenarı sanılır.
 
-Kategoriler arasında belirgin fark vardır: belge fotoğraflarının 8'i de doğru işlenirken elde tutulan, kıvrık veya renkli çerçeveli bilet ve makbuzlar en zorlu gruptur.
+Kategoriler arasında belirgin fark vardır: belge fotoğraflarının 8'i de doğru işlenir. En zorlu gruplar form ve dilekçeler (4 fotoğrafın 1'i doğru) ile biletlerdir (5 fotoğrafın 2'si doğru). Formlarda nedenler belgenin kadrajda küçük kalması, granit zemin ve kağıdın kenarını kapatan el; biletlerde ise renkli çerçeve veya baskı bandı ve bulanık zemindir. Bu gruplarda az sayıda fotoğraf olduğundan oranları kesin değil, yön gösteren değerler olarak okumak gerekir.
 
 Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.json` dosyasından üretilir ve sonuçlar değiştikçe `python scripts/sonuc_grafigi.py` komutuyla güncellenir.
 
