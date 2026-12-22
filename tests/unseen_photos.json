@@ -1,0 +1,705 @@
+{
+ "yeni_bilet_01": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Bee_Network_bus_ticket_Jan_2025.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    489,
+    21
+   ],
+   [
+    902,
+    64
+   ],
+   [
+    844,
+    1546
+   ],
+   [
+    387,
+    1556
+   ]
+  ]
+ },
+ "yeni_bilet_02": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Ctrain_ticket_2026_07_07.jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    226,
+    220
+   ],
+   [
+    1063,
+    214
+   ],
+   [
+    1087,
+    774
+   ],
+   [
+    214,
+    778
+   ]
+  ]
+ },
+ "yeni_bilet_03": {
+  "durum": "hatali",
+  "not": "Bilet bulunuyor; yırtık sol kenarda bir köşe %3,7 kayıyor",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Cairo_bus_ticket_December_2021.jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    112,
+    194
+   ],
+   [
+    1181,
+    200
+   ],
+   [
+    1245,
+    785
+   ],
+   [
+    118,
+    785
+   ]
+  ]
+ },
+ "yeni_bilet_04": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Express_Bus_Ticket_Seoul-Asan_2016-08-12.JPG",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    112,
+    234
+   ],
+   [
+    1207,
+    268
+   ],
+   [
+    1209,
+    669
+   ],
+   [
+    116,
+    665
+   ]
+  ]
+ },
+ "yeni_bilet_05": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Bus_Ticket_Hyeonpung-Daegu_Seobu.JPG",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    452,
+    286
+   ],
+   [
+    823,
+    290
+   ],
+   [
+    837,
+    627
+   ],
+   [
+    450,
+    633
+   ]
+  ]
+ },
+ "yeni_bilet_06": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Gemeente_Emmen_parking_ticket_(2019)_01.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    184,
+    40
+   ],
+   [
+    1041,
+    106
+   ],
+   [
+    1105,
+    631
+   ],
+   [
+    128,
+    627
+   ]
+  ]
+ },
+ "yeni_bilet_07": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Parking_ticket_(28019080047).jpg",
+  "lisans": "CC BY 2.0",
+  "koseler": [
+   [
+    376,
+    434
+   ],
+   [
+    1059,
+    272
+   ],
+   [
+    1163,
+    597
+   ],
+   [
+    490,
+    837
+   ]
+  ]
+ },
+ "yeni_bilet_08": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Dire_Straits_Ticket_4-3-1992.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    10,
+    204
+   ],
+   [
+    1245,
+    158
+   ],
+   [
+    1249,
+    877
+   ],
+   [
+    14,
+    891
+   ]
+  ]
+ },
+ "yeni_bilet_09": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:2017_october-bacau-museum-ticket.jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    2,
+    4
+   ],
+   [
+    1253,
+    4
+   ],
+   [
+    1257,
+    1051
+   ],
+   [
+    2,
+    1051
+   ]
+  ]
+ },
+ "yeni_bilet_10": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Juventus_Museum_-_Ticket.jpg",
+  "lisans": "CC BY 2.0",
+  "koseler": [
+   [
+    332,
+    206
+   ],
+   [
+    1037,
+    200
+   ],
+   [
+    1043,
+    509
+   ],
+   [
+    316,
+    503
+   ]
+  ]
+ },
+ "yeni_bilet_11": {
+  "durum": "hatali",
+  "not": "Siyah kenar bantları kağıt sayılmıyor, zeminin bir kısmı da seçiliyor",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:National_Taiwan_Museum_NTD20_ticket_20131107_rear.JPG",
+  "lisans": "CC BY-SA 3.0",
+  "koseler": [
+   [
+    222,
+    186
+   ],
+   [
+    1097,
+    196
+   ],
+   [
+    1103,
+    701
+   ],
+   [
+    230,
+    701
+   ]
+  ]
+ },
+ "yeni_bilet_12": {
+  "durum": "hatali",
+  "not": "Bilet bulunuyor; bulanık arka planda bir köşe %3,3 kayıyor",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Movie_Ticket_for_A_Minecraft_Movie_(2025).jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    112,
+    207
+   ],
+   [
+    1226,
+    191
+   ],
+   [
+    1194,
+    1404
+   ],
+   [
+    69,
+    1343
+   ]
+  ]
+ },
+ "yeni_fis_01": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:GoudGoed_kringloop_Groningen_receipt,_Groningen_(2019)_02.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    274,
+    92
+   ],
+   [
+    985,
+    154
+   ],
+   [
+    1081,
+    719
+   ],
+   [
+    148,
+    719
+   ]
+  ]
+ },
+ "yeni_fis_02": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Kringloop_Plus_receipt,_Groningen_(2019)_04.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    182,
+    0
+   ],
+   [
+    1087,
+    0
+   ],
+   [
+    1063,
+    641
+   ],
+   [
+    178,
+    637
+   ]
+  ]
+ },
+ "yeni_fis_03": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Kringloop_receipt,_Winschoten_(2019)_01.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    167,
+    580
+   ],
+   [
+    1065,
+    548
+   ],
+   [
+    1136,
+    1880
+   ],
+   [
+    139,
+    1915
+   ]
+  ]
+ },
+ "yeni_fis_04": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:MijnTafel_receipt,_Winschoten_(2019)_05.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    152,
+    0
+   ],
+   [
+    1095,
+    0
+   ],
+   [
+    1185,
+    719
+   ],
+   [
+    40,
+    719
+   ]
+  ]
+ },
+ "yeni_fis_05": {
+  "durum": "tam_kare",
+  "dogru_sonuc": true,
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Kv%C4%ABts.jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    0,
+    0
+   ],
+   [
+    1279,
+    0
+   ],
+   [
+    1279,
+    2446
+   ],
+   [
+    0,
+    2446
+   ]
+  ]
+ },
+ "yeni_fis_07": {
+  "durum": "hatali",
+  "not": "Kıvrılmış sağ kenar dışarıda kalıyor, belgeden ince bir şerit kesiliyor",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Bukti_Kuitansi_Uang_makan_2-7_April_2018_Ahmad.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    8,
+    26
+   ],
+   [
+    1275,
+    8
+   ],
+   [
+    1275,
+    566
+   ],
+   [
+    8,
+    550
+   ]
+  ]
+ },
+ "yeni_fis_08": {
+  "durum": "tam_kare",
+  "dogru_sonuc": true,
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Parcelforce_Import_Charge_Invoice.jpg",
+  "lisans": "Public domain",
+  "koseler": [
+   [
+    0,
+    0
+   ],
+   [
+    1279,
+    0
+   ],
+   [
+    1279,
+    1877
+   ],
+   [
+    0,
+    1877
+   ]
+  ]
+ },
+ "yeni_fis_09": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:ACCESS-TICKET-Osu-Receipt.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    399,
+    27
+   ],
+   [
+    744,
+    30
+   ],
+   [
+    752,
+    714
+   ],
+   [
+    399,
+    717
+   ]
+  ]
+ },
+ "yeni_fis_10": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:McDonalds-Yabacho-Receipt.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    146,
+    45
+   ],
+   [
+    552,
+    56
+   ],
+   [
+    589,
+    988
+   ],
+   [
+    123,
+    981
+   ]
+  ]
+ },
+ "yeni_fis_11": {
+  "durum": "tam_kare",
+  "not": "Açık gri masada beyaz fiş, uzak ucu bulanık",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:%E3%83%AC%E3%82%B7%E3%83%BC%E3%83%88_2011_(5605505961).jpg",
+  "lisans": "CC BY-SA 2.0",
+  "koseler": [
+   [
+    491,
+    27
+   ],
+   [
+    878,
+    27
+   ],
+   [
+    1199,
+    1706
+   ],
+   [
+    77,
+    1706
+   ]
+  ]
+ },
+ "yeni_fis_12": {
+  "durum": "tam_kare",
+  "not": "Fiş kadrajdan taşıyor, zemin çok koyu ve dokulu",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:%E9%A0%98%E5%8F%8E%E6%9B%B8_%E3%83%AC%E3%82%AE%E3%83%A5%E3%83%A9%E3%83%BC%E3%82%AC%E3%82%BD%E3%83%AA%E3%83%B3_10.92L_2011-03-20.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    270,
+    0
+   ],
+   [
+    995,
+    0
+   ],
+   [
+    1279,
+    959
+   ],
+   [
+    0,
+    959
+   ]
+  ]
+ },
+ "yeni_fis_13": {
+  "durum": "tam_kare",
+  "not": "Beyaz örtü üzerinde beyaz fiş, kenar kontrastı yok",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:%E3%82%B7%E3%83%B3%E3%83%97%E3%83%AB%E3%81%AA%E3%83%AC%E3%82%B7%E3%83%BC%E3%83%88_2017_(33732879632).jpg",
+  "lisans": "CC BY 2.0",
+  "koseler": [
+   [
+    392,
+    267
+   ],
+   [
+    790,
+    256
+   ],
+   [
+    900,
+    1418
+   ],
+   [
+    368,
+    1436
+   ]
+  ]
+ },
+ "yeni_fis_14": {
+  "durum": "tam_kare",
+  "dogru_sonuc": true,
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Psan%C3%BD_%C3%BA%C4%8Det_v_restauraci_Kharchewnya_Svayaki_(%D0%A5%D0%B0%D1%80%D1%87%D1%8D%D1%9E%D0%BD%D1%8F_%D0%A1%D0%B2%D0%B0%D1%8F%D0%BA%D1%96).jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    0,
+    0
+   ],
+   [
+    1279,
+    0
+   ],
+   [
+    1279,
+    1828
+   ],
+   [
+    0,
+    1828
+   ]
+  ]
+ },
+ "yeni_form_01": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:ATFR_r%C3%A4ttningsblankett_2020.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    21,
+    0
+   ],
+   [
+    1255,
+    0
+   ],
+   [
+    1263,
+    1685
+   ],
+   [
+    37,
+    1685
+   ]
+  ]
+ },
+ "yeni_form_02": {
+  "durum": "dogru",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:IGNOU_assignment_cum_remittance_form.jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    14,
+    236
+   ],
+   [
+    1279,
+    206
+   ],
+   [
+    1279,
+    651
+   ],
+   [
+    14,
+    689
+   ]
+  ]
+ },
+ "yeni_form_04": {
+  "durum": "tam_kare",
+  "not": "Beyaz zeminde beyaz sayfa, kareyi neredeyse dolduruyor",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Factuur_van_Cesar_De_Corte_AAIGEM-025.jpg",
+  "lisans": "CC BY-SA 4.0",
+  "koseler": [
+   [
+    19,
+    24
+   ],
+   [
+    1228,
+    41
+   ],
+   [
+    1223,
+    1503
+   ],
+   [
+    44,
+    1498
+   ]
+  ]
+ },
+ "yeni_form_05": {
+  "durum": "tam_kare",
+  "dogru_sonuc": true,
+  "kaynak": "https://commons.wikimedia.org/wiki/File:1951_m._tremtinio_anketa.jpg",
+  "lisans": "CC0",
+  "koseler": [
+   [
+    0,
+    0
+   ],
+   [
+    1276,
+    0
+   ],
+   [
+    1276,
+    1893
+   ],
+   [
+    0,
+    1893
+   ]
+  ]
+ },
+ "yeni_form_08": {
+  "durum": "hatali",
+  "not": "Kıvrık alt köşe dışarıda kalıyor, sayfadan ince bir üçgen kesiliyor",
+  "kaynak": "https://commons.wikimedia.org/wiki/File:Questionare_front_(en).JPG",
+  "lisans": "CC BY 2.5",
+  "koseler": [
+   [
+    256,
+    94
+   ],
+   [
+    1279,
+    126
+   ],
+   [
+    1255,
+    915
+   ],
+   [
+    180,
+    891
+   ]
+  ]
+ }
+}
