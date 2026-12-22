@@ -43,7 +43,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 | Başvuru ve dilekçe | "Taranmış belge" istenir, evde tarayıcı yoktur | Tarayıcı çıktısına benzeyen, zeminsiz bir sayfa |
 | Ders notu ve el yazısı | Gölgeli defter fotoğrafı yazdırılınca griye boğulur | Beyaz kağıt üzerinde siyah yazı |
 | Kişisel bilgi içeren belge | Belgeyi bulut tabanlı bir uygulamaya yüklemek istenmeyebilir | İnternet bağlantısı kullanmadan, tamamen kendi bilgisayarında işleme |
-| Sıradan bilgisayar | Derin öğrenme modelleri büyük dosyalar ve çoğu zaman GPU ister | GPU ve model dosyası olmadan, görüntü başına yaklaşık bir saniye veya daha kısa süre |
+| Sıradan bilgisayar | Derin öğrenme modelleri büyük dosyalar ve çoğu zaman GPU ister | GPU ve model dosyası olmadan, görüntü başına ortalama bir saniye |
 
 **Ne yapmaz?** Yazıyı metne çevirmez (OCR yoktur) ve PDF üretmez; çıktı siyah-beyaz bir PNG görüntüdür. Taranan kopya, belgenin aslının yerine geçmez. Zorlandığı fotoğraflar [bilinen sınırlamalar](#bilinen-sınırlamalar) bölümünde açıkça listelenmiştir.
 
@@ -68,7 +68,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 
 Bir belge görüntüsünde satırlar, karakterler, tablolar ve logolar kenar dedektörlerini yanıltır; algoritma gerçek kağıt sınırı yerine iç çizgileri köşe olarak seçer.
 
-**Çözüm:** Görüntü 600 piksele küçültülür ve renkli görüntüye eliptik `15×15` yapısal öğe ile iki kez `MORPH_CLOSE` uygulanır. Koyu ve yapısal öğeden küçük her şey (karakterler, ince çizgiler) silinir; kağıt tek renkli düz bir yüzeye, kenarları ise keskin sınırlara dönüşür. Adayların büyük bölümü bu kapanmış görüntüden üretilir ve bütün adaylar bu görüntü üzerinde puanlanır. Perspektif düzeltme ise ayrıntı kaybolmasın diye orijinal fotoğrafa uygulanır.
+**Çözüm:** Görüntü 600 piksele küçültülür ve renkli görüntüye eliptik `15×15` yapısal öğe ile iki kez `MORPH_CLOSE` uygulanır. Koyu ve yapısal öğeden küçük her şey (karakterler, ince çizgiler) silinir; kağıt tek renkli düz bir yüzeye, kenarları ise keskin sınırlara dönüşür. Aday dörtgenlerin büyük bölümü bu kapanmış görüntüden üretilir ve kenarların puanı bu görüntüden hesaplanır. Kapanmamış küçük kopya üç yerde kullanılır: kapamanın birbirine yapıştırdığı kenarlardan ek aday üretmek, fotoğrafın sınırına çok yakın kenarları ölçmek ve seçilen kenarın tam yerini bulmak. Perspektif düzeltme ise ayrıntı kaybolmasın diye orijinal fotoğrafa uygulanır.
 
 ### 2. Üç Kaynaktan Aday Dörtgen Üretimi
 
@@ -76,11 +76,13 @@ Tek bir yönteme güvenmek yerine üç bağımsız kaynaktan 4 köşeli aday top
 
 | Kaynak | Yöntem | Güçlü olduğu durum |
 |---|---|---|
-| Kenar | Gri, A, B ve doygunluk kanallarında Canny → kontur → dışbükey zarf → Douglas-Peucker / en büyük alanlı dörtgen | Belge zeminden net ayrışıyorsa |
+| Kenar | Kapanmış ve kapanmamış görüntünün gri, A, B ve doygunluk kanallarında Canny → kontur → dışbükey zarf → Douglas-Peucker / en büyük alanlı dörtgen | Belge zeminden net ayrışıyorsa |
 | Bölge | Otsu ve K-means renk kümeleri ile maske → artan çekirdekli morfolojik açma (köprü koparma) ve kapama (reklam şeritlerini birleştirme) → bağlı bileşenler | Kenarı kopuk veya düşük kontrastlı belgeler |
-| Doğru | Hough doğruları, **kenar şeridi doğruları** ve **sanal doğru olarak görüntü sınırları** → 2 yatay × 2 dikey kesişim | Kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran belgeler |
+| Doğru | Hough doğruları, **kenar şeridi doğruları**, **kenar eğrilerinin düz parçaları** ve **sanal doğru olarak görüntü sınırları** → 2 yatay × 2 dikey kesişim | Kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran, hafif kıvrık veya bir kenarı kısmen örtülü belgeler |
 
 **Kenar şeridi doğruları:** Belge kareyi neredeyse doldurduğunda zemin yalnızca ince bir şerit olarak kalır. Açık renkli ve dokulu bir zeminde (ör. açık ahşap masa) morfolojik kapama bu şeridi kağıda benzetir; Hough ise en uzun çizgiler arasına belgenin içindeki tablo çizgilerini alır ve kağıdın kenarı aday listesine giremez. Bu yüzden kapanmamış görüntüde her kenardan içeri doğru ilk belirgin koyu → açık basamak bulunur ve bu noktalara RANSAC ile doğru oturtulur. Hafif kıvrık kağıtta kenar tam düz olmadığından doğru, kenarın ortalamasını izleyecek şekilde geniş toleransla oturtulur.
+
+**Kenar eğrisi parçaları:** Hough yalnızca uzun ve tam düz çizgileri bulur. Hafif bombeli veya kısmen parmakla örtülü kenarlarda Canny eğrileri izlenir, Douglas-Peucker ile kırık çizgiye indirgenir ve düz parçaları doğru olarak kullanılır.
 
 ### 3. LAB Renk Uzayında Aday Puanlama
 
@@ -89,11 +91,14 @@ Her adayın her kenarı iki ölçütle puanlanır:
 - **Hizalı gradyan:** Kenar boyunca LAB gradyanı kenar normaline paralel ve mutlak olarak güçlü mü? Yazı ve zemin dokusu rastgele yönlü olduğundan elenir.
 - **İç/dış renk ayrımı:** Kenarın iç tarafı kağıt rengine (adayın iç bölgesinin medyanı) yakın, dış tarafı uzak mı?
 
-Görüntü sınırına dayanan kenarlar ancak kağıt rengi gerçekten kadrajın dışına devam ediyorsa puan alır. Bunlara ek olarak üç kural uygulanır:
+Görüntü sınırına dayanan kenarlar ancak kağıt rengi gerçekten kadrajın dışına devam ediyorsa puan alır. Bunlara ek olarak dört kural uygulanır:
 
 - **Kağıt zeminden açıktır:** İçi, dışındaki şeritten belirgin biçimde koyu olan dörtgenin puanı düşürülür. Böylece kağıdın yanındaki perde, koyu dosya veya ahşap masa "belge" seçilmez. Renkli kağıtlar (ör. beyaz örtü üzerindeki pembe makbuz) cezaya takılmasın diye ceza yalnızca büyük farkta başlar.
 - **Baskı bloğu değil, dış sınır:** Belge içindeki reklam, tablo ve logo blokları da güçlü dörtgenler oluşturur. En iyi adayı kapsayan, yakın puanlı ve **iç bloktan belirgin şekilde açık, tek tip kağıt halkası** olan aday belgenin dış sınırı kabul edilir.
-- **Yarım kağıt değil, tüm sayfa:** Seçilen dörtgeni çevreleyen halkanın önemli bir kısmı iç bölgeyle aynı kağıt rengindeyse, katlanma çizgisinde veya barkod şeridinde bölünmüş yarım bir belge seçilmiştir; kapsayan büyük aday tercih edilir. Kural en fazla üç adım tekrarlanır, böylece birkaç yerden katlanmış uzun bir makbuzun dış sınırına bölme bölme ulaşılır. İlk adımdan sonraki her dış aday tek başına da güven eşiğini geçmelidir.
+- **Yarım kağıt değil, tüm sayfa:** Katlanma çizgisi, renkli baskı bandı veya barkod şeridi sayfayı bölebilir; o zaman yarım sayfa da kusursuz bir dörtgen gibi görünür. İki belirti aranır: çevredeki halkanın önemli bir kısmı iç bölgeyle aynı kağıt rengindeyse ya da dörtgenin karşılıklı iki kenarı daha büyük bir adaya kadar **dümdüz sürüyorsa** büyük aday tercih edilir. Kural en fazla üç adım tekrarlanır, böylece birkaç yerden katlanmış uzun bir makbuzun dış sınırına bölme bölme ulaşılır. İlk adımdan sonraki her dış aday tek başına da güven eşiğini geçmelidir.
+- **Küçük nesne değil, belge:** Görüntünün %8'inden küçük bir aday (masadaki kart, kalem kutusu), ancak ondan büyük ve yakın puanlı bir aday yoksa seçilir. %5'ten küçük dörtgenler hiç değerlendirilmez.
+
+**Kenarları yerine oturtma:** En iyi 30 adayın her kenarı, çevresindeki 14 piksel içinde en güçlü renk geçişine RANSAC ile yeniden oturtulur; puan yükselmezse eski hali korunur. Seçilen dörtgenin kenarları küçük adımlarla kaydırılarak da denenir ve son olarak kapanmamış görüntüdeki kenara oturtulur, çünkü kapama köşeleri yuvarlar ve kenarı birkaç piksel kaydırır.
 
 **Güven skoru:** Dört kenarın puanı tek bir sayıda birleştirilir: `0,60 × kenarların ortalaması + 0,25 × en zayıf kenar + 0,15 × √(alan oranı)`. En zayıf kenarın ayrıca sayılması, üç kenarı sağlam ama dördüncüsü uydurma olan dörtgenleri geriye iter. En iyi adayın skoru 0,45'in altında kalırsa fotoğraf kırpılmaz. Skor bir olasılık değildir: 0,80, "%80 ihtimalle doğru" anlamına gelmez.
 
@@ -115,11 +120,12 @@ Ham Fotoğraf
 │  Aşama 1 — detector.py                   │
 │  • Morfolojik Kapama (MORPH_CLOSE)       │
 │  • Aday üretimi: Canny + Otsu/K-means    │
-│    maskeleri + Hough ve kenar şeridi     │
-│    doğruları                             │
+│    maskeleri + doğrular (Hough, kenar    │
+│    şeridi, kenar eğrisi parçaları)       │
 │  • LAB'de hizalı gradyan + renk ayrımı   │
 │    ile kenar puanlama                    │
-│  • Baskı bloğu → dış sınır kuralı        │
+│  • Kenarları gerçek geçişe oturtma       │
+│  • Baskı bloğu / yarım sayfa → dış sınır │
 │  • Zayıf adaylarda tam kare              │
 └──────────────┬───────────────────────────┘
                │ 4 köşe koordinatı
@@ -167,9 +173,10 @@ MorphoScan/
 │   ├── test_enhancer.py     # Perspektif düzeltme ve gölge temizleme
 │   ├── test_utils.py        # Dosya okuma/yazma, köşe sıralama, örnek üretici
 │   ├── test_real_samples.py # Gerçek fotoğraflarda regresyon testi
-│   └── expected_corners.json # Gözle doğrulanmış beklenen sonuçlar
+│   ├── expected_corners.json # Geliştirmede kullanılan fotoğrafların gerçek köşeleri
+│   └── unseen_photos.json  # Yalnızca son ölçümde kullanılan fotoğraflar ve kaynakları
 ├── scripts/
-│   └── sonuc_grafigi.py     # Beklenen sonuçlardan doğruluk grafiği üretir
+│   └── sonuc_grafigi.py     # Kayıtlı sonuçlardan doğruluk grafiği üretir
 ├── docs/
 │   ├── ornek_once.jpg       # README'deki örnek fotoğraf
 │   ├── ornek_sonra.png      # Aynı fotoğrafın tarama çıktısı
@@ -253,67 +260,62 @@ python -m pytest tests -v
 
 - **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu ve gölge temizleme test edilir.
 - **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk dosyalar ve ad çakışmaları denetlenir.
-- **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` dosyasındaki gözle doğrulanmış sonuçlarla karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
+- **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` ve `tests/unseen_photos.json` dosyalarındaki elle işaretlenmiş köşelerle karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
 
-Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır. README'deki market fişi bunlardan biridir ve kamu malıdır: [Grocery Store Receipt in Vienna](https://commons.wikimedia.org/wiki/File:Grocery_Store_Receipt_in_Vienna.jpg), Grandmaster Huon.
+Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır; son ölçümde kullanılan 30 fotoğrafın sayfa adresi ve lisansı `tests/unseen_photos.json` dosyasında yazar. README'deki market fişi bunlardan biridir ve kamu malıdır: [Grocery Store Receipt in Vienna](https://commons.wikimedia.org/wiki/File:Grocery_Store_Receipt_in_Vienna.jpg), Grandmaster Huon.
 
 ---
 
 ## Test Sonuçları ve Bilinen Sınırlamalar
 
-Sistem 39 görüntü üzerinde tek tek görsel olarak doğrulanmıştır: 34 gerçek fotoğraf (fatura, makbuz, bilet, form, el yazısı belge) ve 5 sentetik belge. Geliştirme bilgisayarında görüntü başına ortalama süre 0,6-0,8 saniyedir; işlem paneli buna yaklaşık 1 saniye ekler.
+Bir sonucun doğru sayılması için bulunan dörtgenin, belgenin **elle işaretlenmiş** köşeleriyle örtüşmesi (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Kareyi zaten dolduran düz taramalarda kırpmamak da doğru sonuçtur.
 
-Doğruluk oranı **yalnızca 34 gerçek fotoğraftan** hesaplanır. Sentetik belgeler düz zemin ve temiz kenarlarla üretildiği için kolaydır; orana katılsalar sonucu olduğundan iyi gösterirler. Bu yüzden grafikte ayrı bir satırda gösterilirler.
+Ölçüm iki ayrı fotoğraf grubunda yapılmıştır:
 
-Bu fotoğrafların bir bölümü geliştirme sırasında hataları bulup düzeltmek için de kullanılmıştır. Oran bu nedenle bağımsız bir test kümesinin sonucu değildir; sistemin hiç görmediği fotoğraflarda daha düşük çıkabilir.
+- **Hiç görülmemiş 30 fotoğraf:** Wikimedia Commons'tan, sonuçlara bakılmadan seçilen kamera fotoğraflarıdır (fiş, bilet, form). Kod tamamlandıktan sonra ölçülmüş ve kod bu fotoğraflara göre ayarlanmamıştır. **Asıl başarı oranı budur.** Seçilen 36 fotoğrafın 6'sı, tek bir belge sayfası göstermediği için program çalıştırılmadan önce ayrılmıştır.
+- **Geliştirmede kullanılan 34 fotoğraf:** Hatalar bu fotoğraflara bakılarak bulunup düzeltildiği için oranları iyimserdir.
 
-![MorphoScan doğruluk grafiği: 34 gerçek fotoğrafın 24'ünde (%71) doğru sonuç, 7'si kırpılmadan bırakıldı, 3'ü yanlış kırpıldı](docs/sonuc_grafigi.png)
+![MorphoScan doğruluk grafiği: hiç görülmemiş 30 fotoğrafın 21'inde (%70), geliştirmede kullanılan 34 fotoğrafın 27'sinde (%79) doğru sonuç](docs/sonuc_grafigi.png)
 
-Her fotoğrafın sonucu üç gruptan birine girer:
-
-- **Doğru, %71 (24/34):** Çıktı tam olarak istenen şeydir. 21 fotoğrafta belge bulundu, düzleştirildi ve yalnızca kağıt kaldı. 3 fotoğraf zaten düz bir taramaydı; kırpmamak doğru cevaptı.
-- **Kırpılmadan bırakıldı, %21 (7/34):** Sistem belge sınırından emin olamadı ve fotoğrafı olduğu gibi bıraktı. Belgenin hiçbir parçası kaybolmaz, ancak masa veya zemin çıktıda kalır ve eğiklik düzelmez. Bu sonuç doğru sayılmaz.
-- **Yanlış kırpıldı, %9 (3/34):** Yanlış bölge seçildi; belgenin bir kısmı kesildi veya belge yerine başka bir alan alındı.
-
-Kısacası sistem işini gerçek fotoğrafların %71'inde tam yapar ve %91'inde (24 + 7 = 31 fotoğraf) belgeye zarar vermez. Bir sınavla kıyaslanırsa 34 sorunun 24'ü doğru, 7'si boş, 3'ü yanlış. 5 sentetik belgenin 4'ü doğru işlenir; birinde sayfayı bölen belirgin gölge kağıt kenarı sanılır.
-
-Kategoriler arasında belirgin fark vardır: belge fotoğraflarının 8'i de doğru işlenir. En zorlu gruplar form ve dilekçeler (4 fotoğrafın 1'i doğru) ile biletlerdir (5 fotoğrafın 2'si doğru). Formlarda nedenler belgenin kadrajda küçük kalması, granit zemin ve kağıdın kenarını kapatan el; biletlerde ise renkli çerçeve veya baskı bandı ve bulanık zemindir. Bu gruplarda az sayıda fotoğraf olduğundan oranları kesin değil, yön gösteren değerler olarak okumak gerekir.
-
-Grafik, gözle doğrulanmış sonuçların tutulduğu `tests/expected_corners.json` dosyasından üretilir ve sonuçlar değiştikçe `python scripts/sonuc_grafigi.py` komutuyla güncellenir.
-
-| Sonuç | Gerçek fotoğraf | Sentetik | Açıklama |
+| Sonuç | Hiç görülmemiş | Geliştirmede kullanılan | Açıklama |
 |---|---|---|---|
-| Belge sınırı doğru bulundu | 21 | 4 | Kadraj dışına taşan uzun fişler, ince bir zemin şeridiyle kareyi neredeyse dolduran belgeler, birkaç yerden katlanmış uzun makbuzlar, reklam bloklu fişler, renkli makbuzlar, elde tutulan biletler |
-| Tam kare, doğru sonuç | 3 | 0 | Düz taramalar ve kareyi dolduran sayfalar |
-| Tam kare, sınır bulunamadı | 7 | 0 | Belge kırpılmaz ama zemin de çıktıda kalır |
-| Yanlış bölge | 3 | 1 | Aşağıdaki sınırlamalar |
+| Belge sınırı doğru bulundu | 17 | 25 | Belge düzleştirilir ve yalnızca kağıt kalır |
+| Tam kare, doğru sonuç | 4 | 2 | Düz taramalar ve kareyi dolduran sayfalar |
+| Tam kare, sınır bulunamadı | 4 | 2 | Belgenin hiçbir parçası kaybolmaz, ancak zemin çıktıda kalır ve eğiklik düzelmez |
+| Yanlış kırpıldı | 5 | 5 | Aşağıdaki sınırlamalar |
+| **Doğru oranı** | **21/30 (%70)** | **27/34 (%79)** | |
+
+Yanlış sayılan 10 fotoğrafın 6'sında belge bulunmuş, ancak bir köşe veya örtüşme kabul sınırını az farkla aşamamıştır; bu çıktılarda belge okunur, yalnızca kenarda ince bir şerit eksik veya fazladır. En zorlu grup form ve dilekçelerdir (9 fotoğrafın 6'sı doğru); makbuz ve biletlerde oran %71'dir. Gruplardaki fotoğraf sayısı az olduğundan bu oranları kesin değil, yön gösteren değerler olarak okumak gerekir.
+
+Sentetik belgeler düz zemin ve temiz kenarlarla üretildiği için kolaydır (5'te 5 doğru) ve hiçbir orana katılmaz. Geliştirme bilgisayarında görüntü başına süre ortalama 1 saniyedir (0,5-2 saniye); işlem paneli buna yaklaşık 1 saniye ekler.
+
+Grafik `tests/unseen_photos.json` ve `tests/expected_corners.json` dosyalarından üretilir; sonuçlar değiştikçe `python scripts/sonuc_grafigi.py` komutuyla güncellenir.
 
 ### Neden Üç Aday Kaynağı?
 
-Aynı 34 fotoğraf, derslerde sık anlatılan basit yöntemle (Canny kenarları → en büyük 4 köşeli kontur, aynı en küçük alan sınırıyla) ve kaynaklar tek tek açılarak da işlenmiştir:
+Geliştirmede kullanılan 34 fotoğraf, derslerde sık anlatılan basit yöntemle (Canny kenarları → en büyük 4 köşeli kontur, aynı en küçük alan sınırıyla) ve kaynaklar tek tek açılarak da işlenmiştir:
 
 | Yöntem | Doğru | Kırpılmadan bırakılan | Yanlış kırpılan |
 |---|---|---|---|
-| Canny + en büyük 4 köşeli kontur | 10 | 22 | 2 |
-| Yalnızca kenar adayları | 13 | 17 | 4 |
-| Yalnızca bölge adayları | 16 | 12 | 6 |
-| Yalnızca doğru adayları | 18 | 10 | 6 |
-| **Üç kaynak birlikte (MorphoScan)** | **24** | **7** | **3** |
+| Canny + en büyük 4 köşeli kontur | 11 | 22 | 1 |
+| Yalnızca kenar adayları | 23 | 6 | 5 |
+| Yalnızca bölge adayları | 20 | 4 | 10 |
+| Yalnızca doğru adayları | 25 | 2 | 7 |
+| **Üç kaynak birlikte (MorphoScan)** | **27** | **2** | **5** |
 
-Her kaynak farklı fotoğraflarda başarılı olur; birlikte kullanıldıklarında hem doğru sonuç artar hem de tek kaynağa göre yanlış kırpma azalır. Basit yöntem az yanlış yapar, çünkü 34 fotoğrafın 22'sinde kırpacak bir belge sınırı bulamaz.
+Tek kaynaklı satırlarda puanlama ve kenar oturtma adımları açıktır; basit yöntemle aradaki farkın çoğu bu adımlardan gelir. Kaynaklar birlikte kullanıldığında en çok doğru sonuç alınır ve yanlış kırpma tek başına kullanılan hiçbir kaynaktan fazla olmaz. Basit yöntem az yanlış yapar, çünkü 34 fotoğrafın 22'sinde kırpacak bir belge sınırı bulamaz.
 
 ### Bilinen Sınırlamalar
 
 Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
 
-- **Beyaz üstünde beyaz:** Beyaz fiş beyaz duvar veya örtü üzerindeyse kenar neredeyse hiç kontrast üretmez.
-- **Bükülmüş ve kıvrık kağıt:** Elde tutulan veya kenarları kıvrılmış fişlerin kenarı düz değildir. 4-nokta perspektif dönüşümü düzlemsel bir dörtgen varsayar ve kıvrımı düzeltemez. Kıvrık kenar bir de açık renkli bir zemine (örneğin pencere pervazına) denk geliyorsa gerçek sınırın puanı bile güven eşiğinin altında kalır; sistem bu durumda fotoğrafı kırpmadan bırakır.
-- **Dokulu zemin:** Granit veya desenli kumaş gibi yoğun dokulu zeminler kenar kanıtını bastırır.
-- **Kenarı kapatan el:** Parmak veya kol kağıdın bir kenarını büyük ölçüde örtüyorsa doğru dörtgen oluşmaz.
-- **Renkli çerçeveli belgeler:** Turuncu çerçeveli tren biletlerinde olduğu gibi belgenin kenarı kağıt renginden farklıysa, içteki beyaz panel belge sanılabilir.
-- **Sayfayı bölen belirgin gölge:** Kenarı keskin bir gölge sayfayı boydan boya kesiyorsa gölgenin sınırı kağıt kenarı sanılabilir ve sayfanın yalnızca aydınlık kısmı seçilir. Sentetik üreticinin ilk 100 belgesinin 4'ünde bu hata görülür.
-- **Sert ton farklı katlanmış belgeler:** Birkaç yerden katlanmış makbuzlar desteklenir; ancak bölmeler arasındaki ışık farkı çok sertse ve belge kadraj dışına taşıyorsa makbuz yine katlanma çizgisinden bölünebilir.
-- **Kadrajın küçük bir parçası olan belgeler:** Belge fotoğrafın çok küçük bir kısmını kaplıyorsa ve zemin karmaşıksa sistem tam kareye düşer.
+- **Beyaz üstünde beyaz:** Beyaz fiş beyaz duvar, örtü veya açık gri masa üzerindeyse kenar neredeyse hiç kontrast üretmez; fotoğraf kırpılmadan kalır.
+- **Bükülmüş ve kıvrık kağıt:** 4-nokta perspektif dönüşümü düzlemsel bir dörtgen varsayar ve kıvrımı düzeltemez. Belge bulunsa bile kıvrılan köşeden ince bir şerit kesilebilir veya kenarda biraz zemin kalabilir.
+- **Kenarı kapatan el, arkadaki düz nesneler:** Köşe elin altındaysa yeri tahmin edilir ve birkaç piksel kayabilir. Belgenin hemen arkasından geçen metal bir çubuk da kağıt kenarı sanılabilir.
+- **Renkli çerçeveli biletler:** Turuncu veya siyah kenar bantlı biletlerde kenar kağıt renginden çok farklıysa içteki beyaz panel belge sanılabilir ya da sınır bandın dışına kayabilir.
+- **Kadrajdan taşan belge ve koyu, dokulu zemin:** Bu ikisi bir araya geldiğinde kenar kanıtı güven eşiğinin altında kalabilir.
+- **Sayfayı bölen gölge veya katlanma:** Belirgin bir gölgenin sınırı veya ışık farkı çok sert bir katlanma ara sıra hâlâ kağıt kenarı sanılır. Sentetik üreticinin gölgeli 150 belgesinin 3'ünde sınır bu yüzden yanlış bulunur.
+- **Kadrajın küçük bir parçası olan belgeler:** Görüntünün %5'inden küçük belgeler aranmaz.
 
 Daha iyi sonuç için belgeyi kendisinden koyu, düz bir zemine koyup dört köşesi de kadrajda olacak şekilde çekmek yeterlidir.
 
