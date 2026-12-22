@@ -67,12 +67,12 @@ def test_gallery_offers_only_categories_that_are_present(monkeypatch, tmp_path, 
     assert re.findall(r'<button[^>]*data-cat="([^"]+)"', page) == ["all", "makbuz", "diger"]
 
 
-def test_single_image_color_mode_writes_only_the_scan(monkeypatch, tmp_path, photos):
+def test_single_image_writes_only_the_scan(monkeypatch, tmp_path, photos):
     out = tmp_path / "çıktı"
-    run(monkeypatch, "--image", photos / "tatil.png", "--mode", "color", "--output-dir", out)
+    run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", out)
     assert names(out) == ["taramalar"]
-    assert names(out / "taramalar") == ["tatil_tarama.jpg"]
-    scan = load_image(str(out / "taramalar" / "tatil_tarama.jpg"))
+    assert names(out / "taramalar") == ["tatil_tarama.png"]
+    scan = load_image(str(out / "taramalar" / "tatil_tarama.png"))
     # Sayfa 600x960 piksel; tarama yalnızca sayfayı içermeli.
     assert abs(scan.shape[1] - 600) < 25 and abs(scan.shape[0] - 960) < 25
 

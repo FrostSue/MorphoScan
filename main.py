@@ -15,9 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="""
 Kullanım Örnekleri:
   python main.py --image belge.jpg
-  python main.py --image belge.jpg --mode color
   python main.py --batch data/samples/
-  python main.py --batch data/samples/ --mode color
   python main.py --batch data/samples/ --panel
   python main.py --generate-samples
 
@@ -36,12 +34,6 @@ Kullanım Örnekleri:
         help="data/samples/ dizinine sentetik örnek belgeler üret",
     )
     p.add_argument(
-        "--mode",
-        choices=["bw", "color"],
-        default="bw",
-        help="Çıktı modu: 'bw' (siyah-beyaz) veya 'color' (renkli). Varsayılan: bw",
-    )
-    p.add_argument(
         "--panel",
         action="store_true",
         help="Her görüntü için ara adımları gösteren 6 panelli işlem görselini de üret",
@@ -55,12 +47,12 @@ Kullanım Örnekleri:
     return p
 
 
-def run_single(image_path: str, mode: str, output_dir: str, panel: bool) -> None:
+def run_single(image_path: str, output_dir: str, panel: bool) -> None:
     print(f"\n[→] Görüntü işleniyor: {image_path}")
     try:
         image = load_image(image_path)
         viz = PipelineVisualizer(output_dir=output_dir, panel=panel)
-        result = viz.process_and_visualize(image, stem=Path(image_path).stem, mode=mode)
+        result = viz.process_and_visualize(image, stem=Path(image_path).stem)
     except (OSError, ValueError) as exc:
         print(f"[HATA] {exc}")
         sys.exit(1)
@@ -89,7 +81,7 @@ def output_stems(files: list[Path]) -> list[str]:
     return stems
 
 
-def run_batch(directory: str, mode: str, output_dir: str, panel: bool) -> None:
+def run_batch(directory: str, output_dir: str, panel: bool) -> None:
     extensions = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".webp"}
     folder = Path(directory)
     if not folder.is_dir():
@@ -108,7 +100,7 @@ def run_batch(directory: str, mode: str, output_dir: str, panel: bool) -> None:
         print(f"\n[{idx}/{len(files)}] {fpath.name}")
         # Tek bir bozuk dosya diğer görüntülerin işlenmesini engellememeli.
         try:
-            result = viz.process_and_visualize(load_image(str(fpath)), stem=stem, mode=mode)
+            result = viz.process_and_visualize(load_image(str(fpath)), stem=stem)
         except (OSError, ValueError) as exc:
             print(f"  [!] Atlandı: {exc}")
             skipped.append(fpath.name)
@@ -153,11 +145,11 @@ def main() -> None:
         return
 
     if args.image:
-        run_single(args.image, mode=args.mode, output_dir=args.output_dir, panel=args.panel)
+        run_single(args.image, output_dir=args.output_dir, panel=args.panel)
         return
 
     if args.batch:
-        run_batch(args.batch, mode=args.mode, output_dir=args.output_dir, panel=args.panel)
+        run_batch(args.batch, output_dir=args.output_dir, panel=args.panel)
         return
 
     parser.print_help()

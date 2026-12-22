@@ -45,8 +45,8 @@ class PipelineVisualizer:
         return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
     def _save_panel(
-        self, stem: str, detection: dict, enhancement: dict, final_output: np.ndarray,
-        mode: str, timings: tuple[float, float, float],
+        self, stem: str, detection: dict, enhancement: dict,
+        timings: tuple[float, float, float],
     ) -> str:
         # Matplotlib yalnızca panel istendiğinde yüklenir; yalın taramada açılış süresi kısalır.
         import matplotlib
@@ -77,8 +77,8 @@ class PipelineVisualizer:
             (detection["closed_gray"], "2. Morfolojik Kapama\n(Yazıların Silinmesi)", "gray"),
             (self._bgr_to_rgb(contour_vis), "3. Aday Dörtgen Puanlama\nve Seçilen 4 Köşe", None),
             (self._bgr_to_rgb(enhancement["warped"]), "4. Perspektif Düzeltme\n(Kuşbakışı Görünüm)", None),
-            (self._bgr_to_rgb(final_output) if len(final_output.shape) == 3 else final_output,
-             "5. Gölge Temizleme ve Adaptif Eşikleme\n(Tarayıcı Çıktısı)", "gray" if mode == "bw" else None),
+            (enhancement["result_bw"],
+             "5. Gölge Temizleme ve Adaptif Eşikleme\n(Tarayıcı Çıktısı)", "gray"),
             (None, "6. İşlem Süresi ve Köşe Koordinatları", None),
         ]
 
@@ -113,7 +113,6 @@ class PipelineVisualizer:
                     "",
                     f"Güven Skoru : {max(detection['score'], 0.0):.2f}",
                     f"Tam Kare  : {'Evet (güvenilir sınır yok)' if detection['fallback_used'] else 'Hayır'}",
-                    f"Çıktı Modu : {'Renkli' if mode == 'color' else 'Siyah-Beyaz'}",
                 ]
                 ax.text(
                     0.5, 0.95, "\n".join(info_lines),
@@ -134,24 +133,23 @@ class PipelineVisualizer:
         plt.close(fig)
         return fig_path
 
-    def process_and_visualize(self, image: np.ndarray, stem: str, mode: str = "bw") -> dict:
+    def process_and_visualize(self, image: np.ndarray, stem: str) -> dict:
         t0 = time.perf_counter()
         detection = self.detector.detect(image)
         t1 = time.perf_counter()
-        enhancement = self.enhancer.process(image, detection["corners"], mode=mode)
+        enhancement = self.enhancer.process(image, detection["corners"])
         t2 = time.perf_counter()
 
         detection_ms = (t1 - t0) * 1000
         enhancement_ms = (t2 - t1) * 1000
         total_ms = (t2 - t0) * 1000
 
-        final_output = enhancement["result_color"] if mode == "color" else enhancement["result_bw"]
-        out_path = str(self.scan_dir / f"{stem}_tarama.{'jpg' if mode == 'color' else 'png'}")
-        save_image(final_output, out_path)
+        out_path = str(self.scan_dir / f"{stem}_tarama.png")
+        save_image(enhancement["result_bw"], out_path)
 
         panel_path = None
         if self.panel:
-            panel_path = self._save_panel(stem, detection, enhancement, final_output, mode,
+            panel_path = self._save_panel(stem, detection, enhancement,
                                           (detection_ms, enhancement_ms, total_ms))
 
         print(f"  [✓] Görüntü      : {stem}")

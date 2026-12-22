@@ -57,24 +57,6 @@ class DocumentEnhancer:
         binary[normalized > 215] = 255
         return binary
 
-    def enhance_color(self, warped: np.ndarray) -> np.ndarray:
-        lab = cv2.cvtColor(warped, cv2.COLOR_BGR2LAB)
-        l_ch, a_ch, b_ch = cv2.split(lab)
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-        l_eq = clahe.apply(l_ch)
-        enhanced_lab = cv2.merge([l_eq, a_ch, b_ch])
-        enhanced_bgr = cv2.cvtColor(enhanced_lab, cv2.COLOR_LAB2BGR)
-        blurred = cv2.GaussianBlur(enhanced_bgr, (0, 0), 1.5)
-        sharpened = cv2.addWeighted(enhanced_bgr, 1.5, blurred, -0.5, 0)
-        return sharpened
-
-    def process(self, image: np.ndarray, corners: np.ndarray, mode: str = "bw") -> dict:
+    def process(self, image: np.ndarray, corners: np.ndarray) -> dict:
         warped = self.warp_perspective(ensure_bgr(image), corners)
-        result_bw = self.enhance_bw(warped)
-        result_color = self.enhance_color(warped) if mode == "color" else None
-        return {
-            "warped": warped,
-            "result_bw": result_bw,
-            "result_color": result_color,
-            "mode": mode,
-        }
+        return {"warped": warped, "result_bw": self.enhance_bw(warped)}
