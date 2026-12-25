@@ -1,7 +1,12 @@
+import base64
 import html
 import os
 from pathlib import Path
 from urllib.parse import quote
+
+import cv2
+
+from .utils import load_image, resize_with_aspect
 
 CATEGORIES = [
     ("fatura", "Fatura"),
@@ -38,10 +43,10 @@ body.lock{overflow:hidden}
 .pair figcaption{font-size:.72rem;color:#8b949e;padding:4px 8px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:9;flex-direction:column}
 .modal.open{display:flex}
-.stage{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;touch-action:none}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;cursor:zoom-in;touch-action:none}
 .stage.zoomed{cursor:grab}
 .stage.dragging{cursor:grabbing}
-.stage img{max-width:95vw;max-height:calc(100vh - 70px);border-radius:6px;transform-origin:center center;user-select:none;-webkit-user-drag:none;will-change:transform}
+.stage img{max-width:95vw;max-height:100%;border-radius:6px;transform-origin:center center;user-select:none;-webkit-user-drag:none;will-change:transform}
 .stage img.anim{transition:transform .15s ease-out}
 .toolbar{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;background:#0d1117;border-top:1px solid #30363d;flex-wrap:wrap}
 .toolbar button{background:#21262d;border:1px solid #30363d;color:#c9d1d9;min-width:36px;height:32px;padding:0 10px;border-radius:6px;cursor:pointer;font-size:.9rem}
@@ -49,6 +54,7 @@ body.lock{overflow:hidden}
 .toolbar .zoom{min-width:58px;text-align:center;color:#58a6ff;font-weight:600}
 .toolbar .title{color:#c9d1d9;font-size:.85rem;margin:0 12px;max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toolbar .hint{color:#6e7681;font-size:.75rem}
+@media (pointer:coarse){.toolbar .hint{display:none}}
 """
 
 _SCRIPT = """
@@ -141,6 +147,8 @@ stage.addEventListener('pointermove', e => {
 function release(e) {
   pts.delete(e.pointerId);
   if (pts.size < 2) pinch = null;
+  // Kıstırma bitince kalan parmağın eski konumu kullanılırsa resim sıçrar.
+  if (pts.size === 1) last = { ...pts.values().next().value };
   stage.classList.remove('dragging');
 }
 stage.addEventListener('pointerup', e => {
@@ -196,6 +204,19 @@ def _link(path: str, base: Path) -> str:
     return html.escape(quote(rel))
 
 
+def _photo(path: str, base: Path) -> str:
+    """Orijinal fotoğrafın bağlantısı.
+
+    Tarayıcılar TIFF gösteremediğinden bu dosyaların küçültülmüş bir JPEG kopyası
+    sayfanın içine gömülür.
+    """
+    if Path(path).suffix.lower() not in (".tif", ".tiff"):
+        return _link(path, base)
+    small, _ = resize_with_aspect(load_image(path), 1600)
+    data = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 85])[1]
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
+
+
 def build_gallery(output_dir: str, results: list[dict]) -> str:
     """Toplu işlem sonuçlarından, çıktı dizinine göreli yollarla HTML galeri üretir.
 
@@ -212,7 +233,7 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
                     f'loading="lazy">{scan}')
         elif r.get("source_path"):
             body = ('<div class="pair">'
-                    f'<figure><img src="{_link(r["source_path"], out)}" alt="{stem} — orijinal" '
+                    f'<figure><img src="{_photo(r["source_path"], out)}" alt="{stem} — orijinal" '
                     'loading="lazy"><figcaption>Orijinal</figcaption></figure>'
                     f'<figure>{scan}<figcaption>Tarama</figcaption></figure></div>')
         else:
@@ -239,6 +260,7 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MorphoScan — Sonuç Galerisi</title>
 <style>{_STYLE}</style>
 </head>
