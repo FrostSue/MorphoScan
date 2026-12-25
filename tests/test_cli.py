@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
+import cv2
 import numpy as np
 import pytest
 
@@ -42,7 +43,7 @@ def photos(tmp_path, scene_factory):
 def test_batch_writes_scans_and_gallery_without_panels(monkeypatch, tmp_path, photos):
     out = tmp_path / "çıktı"
     run(monkeypatch, "--batch", photos, "--output-dir", out)
-    assert names(out) == ["gallery.html", "taramalar"]
+    assert names(out) == ["gallery.html", "kaynaklar.json", "taramalar"]
     assert names(out / "taramalar") == ["makbuz_şubat #1_tarama.png", "tatil_tarama.png"]
     # Panel yokken her kartta orijinal fotoğraf ve tarama bulunur.
     images = gallery_images(out / "gallery.html")
@@ -70,7 +71,7 @@ def test_gallery_offers_only_categories_that_are_present(monkeypatch, tmp_path, 
 def test_single_image_writes_only_the_scan(monkeypatch, tmp_path, photos):
     out = tmp_path / "çıktı"
     run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", out)
-    assert names(out) == ["taramalar"]
+    assert names(out) == ["kaynaklar.json", "taramalar"]
     assert names(out / "taramalar") == ["tatil_tarama.png"]
     scan = load_image(str(out / "taramalar" / "tatil_tarama.png"))
     # Sayfa 600x960 piksel; tarama yalnızca sayfayı içermeli.
@@ -110,20 +111,93 @@ def test_image_and_batch_cannot_be_combined(monkeypatch, tmp_path):
     assert exc.value.code == 2
 
 
-def test_same_name_with_different_extension_keeps_both_outputs(monkeypatch, tmp_path):
+def test_same_name_never_overwrites_the_scan_of_another_photo(monkeypatch, tmp_path):
+    ocak, subat, out = tmp_path / "ocak", tmp_path / "subat", tmp_path / "out"
+    for folder, name, tone in ((ocak, "fis.jpg", 240), (ocak, "Fis.png", 230), (subat, "fis.jpg", 220)):
+        save_image(np.full((400, 300, 3), tone, np.uint8), str(folder / name))
+    run(monkeypatch, "--batch", ocak, "--output-dir", out)
+    run(monkeypatch, "--batch", subat, "--output-dir", out)
+    expected = ["fis_2_tarama.png", "fis_3_tarama.png", "fis_tarama.png"]
+    assert [n.lower() for n in names(out / "taramalar")] == expected
+    # Aynı klasör yeniden taranınca kopya birikmez, eski çıktılar yenilenir.
+    run(monkeypatch, "--batch", ocak, "--output-dir", out)
+    assert [n.lower() for n in names(out / "taramalar")] == expected
+    # Kayıt dosyası bozulsa bile tarama sürer.
+    for broken in ("{", "[1, 2]", "5"):
+        (out / "kaynaklar.json").write_text(broken)
+        run(monkeypatch, "--batch", ocak, "--output-dir", out)
+
+
+def test_batch_lists_unsupported_files_and_explains_heic(monkeypatch, tmp_path, photos, capsys):
+    for name in ("IMG_0001.HEIC", "notlar.txt", ".gizli", "Thumbs.db"):
+        (photos / name).write_bytes(b"x")
+    run(monkeypatch, "--batch", photos, "--output-dir", tmp_path / "out")
+    printed = capsys.readouterr().out
+    assert "Desteklenmeyen dosyalar (2): IMG_0001.HEIC, notlar.txt" in printed
+    assert "En Uyumlu" in printed
+
+
+def test_folder_with_only_heic_files_explains_why_nothing_was_scanned(monkeypatch, tmp_path, capsys):
+    (tmp_path / "IMG_0001.heic").write_bytes(b"x")
+    with pytest.raises(SystemExit) as exc:
+        run(monkeypatch, "--batch", tmp_path, "--output-dir", tmp_path / "out")
+    assert exc.value.code == 1
+    assert "IMG_0001.heic" in capsys.readouterr().out
+
+
+def test_single_image_reports_score_and_uncropped_photo(monkeypatch, tmp_path, photos, capsys):
+    run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", tmp_path / "out")
+    printed = capsys.readouterr().out
+    assert "Güven Skoru" in printed and "tam kare" not in printed
+    save_image(np.full((400, 300, 3), 240, np.uint8), str(tmp_path / "duz.png"))
+    run(monkeypatch, "--image", tmp_path / "duz.png", "--output-dir", tmp_path / "out")
+    assert "tam kare" in capsys.readouterr().out
+
+
+def test_opencv_error_in_one_photo_does_not_stop_the_batch(monkeypatch, tmp_path, photos, capsys):
+    original = main.PipelineVisualizer.process_and_visualize
+
+    def fail_once(self, image, stem, source=None):
+        if stem == "tatil":
+            raise cv2.error("bellek yetmedi")
+        return original(self, image, stem, source)
+
+    monkeypatch.setattr(main.PipelineVisualizer, "process_and_visualize", fail_once)
+    run(monkeypatch, "--batch", photos, "--output-dir", tmp_path / "out")
+    assert "Atlanan dosyalar (1): tatil.png" in capsys.readouterr().out
+
+
+def test_interrupted_batch_still_writes_the_gallery(monkeypatch, tmp_path, photos):
+    def interrupt_second(path):
+        if path.endswith("tatil.png"):
+            raise KeyboardInterrupt
+        return load_image(path)
+
+    monkeypatch.setattr(main, "load_image", interrupt_second)
+    with pytest.raises(SystemExit) as exc:
+        run(monkeypatch, "--batch", photos, "--output-dir", tmp_path / "out")
+    assert exc.value.code == 130
+    assert len(gallery_images(tmp_path / "out" / "gallery.html")) == 2
+
+
+@pytest.mark.parametrize("mode", ["--batch", "--image"])
+def test_output_dir_that_is_a_file_gives_readable_error(monkeypatch, tmp_path, photos, capsys, mode):
+    target = tmp_path / "dosya.txt"
+    target.write_text("x")
+    with pytest.raises(SystemExit) as exc:
+        run(monkeypatch, mode, photos if mode == "--batch" else photos / "tatil.png",
+            "--output-dir", target)
+    assert exc.value.code == 1
+    assert "Çıktı dizini oluşturulamadı" in capsys.readouterr().out
+
+
+def test_gallery_fits_phone_screens_and_shows_tiff_originals(monkeypatch, tmp_path, scene_factory):
     folder, out = tmp_path / "girdi", tmp_path / "out"
-    page = np.full((400, 300, 3), 240, np.uint8)
-    for name in ("fis.jpg", "fis.png", "fatura.png"):
-        save_image(page, str(folder / name))
+    save_image(scene_factory(CORNERS), str(folder / "belge.tif"))
     run(monkeypatch, "--batch", folder, "--output-dir", out)
-    assert names(out / "taramalar") == ["fatura_tarama.png", "fis_jpg_tarama.png", "fis_png_tarama.png"]
-
-
-def test_output_names_stay_unique_when_the_suffixed_name_is_taken():
-    files = [Path("Fis.jpg"), Path("fis.png"), Path("fis_jpg.png")]
-    stems = main.output_stems(files)
-    assert stems == ["Fis_jpg_2", "fis_png", "fis_jpg"]
-    assert len({s.lower() for s in stems}) == 3
+    page = (out / "gallery.html").read_text(encoding="utf-8")
+    assert 'name="viewport"' in page
+    assert "belge.tif" not in page and 'src="data:image/jpeg;base64,' in page
 
 
 def test_output_can_be_redirected_to_a_file_on_turkish_windows(tmp_path, photos):

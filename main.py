@@ -1,11 +1,17 @@
 import argparse
 import sys
-from collections import Counter
 from pathlib import Path
+
+import cv2
 
 from src.gallery import build_gallery
 from src.visualizer import PipelineVisualizer
 from src.utils import load_image, generate_sample_document
+
+EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".webp"}
+IPHONE_EXTENSIONS = {".heic", ".heif"}
+# Tek bir fotoğraf yüzünden çıkabilecek hatalar; toplu işlem bunlarda durmaz.
+IMAGE_ERRORS = (OSError, ValueError, MemoryError, cv2.error)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -23,6 +29,8 @@ Kullanım Örnekleri:
   outputs/taramalar/   tarama sonuçları
   outputs/paneller/    6 panelli işlem görselleri (yalnızca --panel ile)
   outputs/gallery.html toplu işlem galerisi
+
+Desteklenen biçimler: JPG, PNG, WebP, BMP, TIFF (iPhone'un HEIC biçimi desteklenmez)
         """,
     )
     source = p.add_mutually_exclusive_group()
@@ -47,79 +55,93 @@ Kullanım Örnekleri:
     return p
 
 
+def heic_hint(files: list[Path]) -> str:
+    if not any(f.suffix.lower() in IPHONE_EXTENSIONS for f in files):
+        return ""
+    return ("\n    HEIC dosyalarını JPG'ye çevirin ya da iPhone'da Ayarlar > Kamera > Biçimler"
+            "\n    bölümünden \"En Uyumlu\" seçeneğini açın; yeni fotoğraflar JPG kaydedilir.")
+
+
+def make_visualizer(output_dir: str, panel: bool) -> PipelineVisualizer:
+    try:
+        return PipelineVisualizer(output_dir=output_dir, panel=panel)
+    except OSError as exc:
+        reason = "bu adda bir dosya var" if isinstance(exc, FileExistsError) else exc.strerror
+        print(f"[HATA] Çıktı dizini oluşturulamadı: {output_dir} ({reason})")
+        sys.exit(1)
+
+
 def run_single(image_path: str, output_dir: str, panel: bool) -> None:
     print(f"\n[→] Görüntü işleniyor: {image_path}")
+    path = Path(image_path)
     try:
         image = load_image(image_path)
-        viz = PipelineVisualizer(output_dir=output_dir, panel=panel)
-        result = viz.process_and_visualize(image, stem=Path(image_path).stem)
-    except (OSError, ValueError) as exc:
-        print(f"[HATA] {exc}")
+        viz = make_visualizer(output_dir, panel)
+        result = viz.process_and_visualize(image, stem=path.stem, source=image_path)
+    except IMAGE_ERRORS as exc:
+        print(f"[HATA] {exc}{heic_hint([path])}")
         sys.exit(1)
     print(f"\n[✓] Tamamlandı — {result['total_ms']:.1f} ms")
 
 
-def output_stems(files: list[Path]) -> list[str]:
-    """Her dosya için benzersiz çıktı adı.
-
-    ``fis.jpg`` ile ``fis.png`` aynı çıktının üzerine yazmasın diye adı çakışan
-    dosyalara uzantı eklenir (``fis_jpg``, ``fis_png``). Windows dosya adlarında
-    büyük/küçük harf ayrımı yapmadığından karşılaştırma da yapmaz.
-    """
-    counts = Counter(f.stem.lower() for f in files)
-    used = {stem for stem, n in counts.items() if n == 1}
-    stems = []
-    for f in files:
-        stem = f.stem
-        if counts[stem.lower()] > 1:
-            base = stem = f"{f.stem}_{f.suffix[1:].lower()}"
-            n = 2
-            while stem.lower() in used:
-                stem, n = f"{base}_{n}", n + 1
-            used.add(stem.lower())
-        stems.append(stem)
-    return stems
-
-
 def run_batch(directory: str, output_dir: str, panel: bool) -> None:
-    extensions = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".webp"}
     folder = Path(directory)
     if not folder.is_dir():
         print(f"[HATA] Klasör bulunamadı: {directory}")
         sys.exit(1)
 
-    files = [f for f in sorted(folder.iterdir()) if f.suffix.lower() in extensions]
+    entries = [f for f in sorted(folder.iterdir()) if f.is_file()]
+    files = [f for f in entries if f.suffix.lower() in EXTENSIONS]
+    unsupported = [f for f in entries if f.suffix.lower() not in EXTENSIONS
+                   and not f.name.startswith(".")
+                   and f.name.lower() not in ("thumbs.db", "desktop.ini")]
+    unsupported_note = ""
+    if unsupported:
+        unsupported_note = (f"Desteklenmeyen dosyalar ({len(unsupported)}): "
+                            f"{', '.join(f.name for f in unsupported)}{heic_hint(unsupported)}")
     if not files:
         print(f"[HATA] Desteklenen görüntü dosyası bulunamadı: {directory}")
+        if unsupported_note:
+            print(f"    {unsupported_note}")
         sys.exit(1)
 
     print(f"\n[→] Toplu işlem: {len(files)} görüntü bulundu")
-    viz = PipelineVisualizer(output_dir=output_dir, panel=panel)
-    results, skipped = [], []
-    for idx, (fpath, stem) in enumerate(zip(files, output_stems(files)), 1):
+    viz = make_visualizer(output_dir, panel)
+    results, skipped, stopped = [], [], False
+    for idx, fpath in enumerate(files, 1):
         print(f"\n[{idx}/{len(files)}] {fpath.name}")
         # Tek bir bozuk dosya diğer görüntülerin işlenmesini engellememeli.
         try:
-            result = viz.process_and_visualize(load_image(str(fpath)), stem=stem)
-        except (OSError, ValueError) as exc:
+            result = viz.process_and_visualize(
+                load_image(str(fpath)), stem=fpath.stem, source=str(fpath))
+        except IMAGE_ERRORS as exc:
             print(f"  [!] Atlandı: {exc}")
             skipped.append(fpath.name)
             continue
+        except KeyboardInterrupt:  # Ctrl+C: o ana kadar taranan fotoğrafların galerisi yine çıkar
+            stopped = True
+            break
         result["source_path"] = str(fpath)
         results.append(result)
 
     if not results:
         print("\n[HATA] Hiçbir görüntü işlenemedi.")
+        if unsupported_note:
+            print(f"    {unsupported_note}")
         sys.exit(1)
 
     avg_ms = sum(r["total_ms"] for r in results) / len(results)
     gallery_path = build_gallery(output_dir, results)
-    print(f"\n[✓] Toplu işlem tamamlandı.")
+    print("\n[!] Toplu işlem durduruldu." if stopped else "\n[✓] Toplu işlem tamamlandı.")
     print(f"    İşlenen        : {len(results)}/{len(files)} görüntü")
     print(f"    Ortalama süre  : {avg_ms:.1f} ms/görüntü")
     print(f"    Galeri         : {gallery_path}")
     if skipped:
         print(f"    Atlanan dosyalar ({len(skipped)}): {', '.join(skipped)}")
+    if unsupported_note:
+        print(f"    {unsupported_note}")
+    if stopped:
+        sys.exit(130)
 
 
 def ensure_unicode_output() -> None:
