@@ -53,7 +53,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 
 - Belge sınırını otomatik bulma: kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran belgeler, renkli kağıtlar ve içinde reklam bloğu olan fişler dahil
 - 4 noktalı perspektif dönüşümü ile eğik çekimi kuşbakışı düz sayfaya çevirme
-- Gölge ve eşit olmayan aydınlatmayı temizleyen, siyah şerit, logo ve QR kodlarını dolu tutan siyah-beyaz tarayıcı çıktısı
+- Gölge ve eşit olmayan aydınlatmayı temizleyen, siyah şerit ve logoları dolu tutan siyah-beyaz tarayıcı çıktısı
 - Güvenilir sınır bulunamazsa fotoğrafı yanlış kırpmak yerine tam kare kullanma ve bunu güven skoruyla bildirme
 - İsteğe bağlı (`--panel`), ara adımları gösteren 6 panelli işlem görseli
 - Tek görüntü ve toplu klasör işleme modları (JPG, PNG, WebP, BMP, TIFF)
@@ -268,7 +268,7 @@ pip install pytest
 python -m pytest tests -v
 ```
 
-- **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu, gölge temizleme ve siyah şerit, renkli şerit üzerindeki yazı ve QR kodunun taramada korunması test edilir.
+- **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu, gölge temizleme, siyah şeridin ve renkli şerit üzerindeki yazının taramada korunması test edilir.
 - **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk veya desteklenmeyen dosyalar, ad çakışmaları ve yarıda kesilen toplu işlem denetlenir.
 - **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` ve `tests/unseen_photos.json` dosyalarındaki elle işaretlenmiş köşelerle karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
 
@@ -331,7 +331,7 @@ Sınır doğru bulunsa da siyah-beyaz çıktıda kaybolabilen ayrıntılar:
 
 - **Kenara dayanan koyu şerit:** Taramanın kenarına kadar uzanan siyah şerit gölgeden ayırt edilemediği için içi beyaz kalabilir.
 - **Orta tonlu renkli zemin:** Kırmızı veya yeşil panellerde zemin noktalı görünebilir ve üzerindeki açık renkli yazı zor okunabilir.
-- **Çok küçük QR kodları:** Bir karesi fotoğrafta 5 pikselden küçük olan veya üzerine desen basılmış kodlar taramadan okunamayabilir; böyle bir kod gerekiyorsa orijinal fotoğraf saklanmalıdır.
+- **Çok küçük baskı:** Fotoğrafta birkaç piksel kalan yazı ve işaretler siyah-beyaza çevrilirken birbirine karışabilir; belgeyi yakından çekmek ayrıntıyı artırır.
 
 Daha iyi sonuç için belgeyi kendisinden koyu, düz bir zemine koyup dört köşesi de kadrajda olacak şekilde çekmek yeterlidir.
 
