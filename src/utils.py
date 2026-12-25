@@ -7,15 +7,34 @@ def load_image(path: str) -> np.ndarray:
     """Görüntüyü BGR olarak okur.
 
     ``cv2.imread`` Windows'ta Türkçe karakterli yolları açamadığından dosya
-    NumPy ile okunur ve bellekte çözülür.
+    NumPy ile okunur ve bellekte çözülür. Saydam pikseller beyaz kağıt sayılır.
     """
     if not Path(path).is_file():
         raise FileNotFoundError(f"Görüntü dosyası bulunamadı: {path}")
     data = np.fromfile(path, dtype=np.uint8)
-    img = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
+    img = raw = None
+    try:
+        if data.size:
+            img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+        if img is not None and bytes(data[:2]) != b"\xff\xd8":  # JPEG'de saydamlık olmaz
+            raw = cv2.imdecode(data, cv2.IMREAD_UNCHANGED)
+    except cv2.error as exc:
+        # OpenCV bir milyar pikselden büyük veya başlığı bozuk dosyada None dönmez, hata verir.
+        raise ValueError(f"Görüntü okunamadı, dosya bozuk veya çok büyük: {path}") from exc
     if img is None:
         raise ValueError(f"Görüntü okunamadı, dosya bozuk veya desteklenmiyor: {path}")
+    if raw is not None and raw.ndim == 3 and raw.shape[2] == 4 and raw.shape[:2] == img.shape[:2]:
+        return _over_white(img, raw[:, :, 3])
     return img
+
+
+def _over_white(bgr: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Saydam görüntüyü beyaz zemine yerleştirir; saydamlık atılsaydı zemin siyah çıkardı."""
+    limit = np.iinfo(alpha.dtype).max if alpha.dtype.kind == "u" else 1.0
+    if alpha.min() >= limit:
+        return bgr
+    share = alpha[:, :, None].astype(np.float32) / limit
+    return np.clip(bgr * share + 255.0 * (1.0 - share) + 0.5, 0, 255).astype(np.uint8)
 
 
 def save_image(image: np.ndarray, path: str) -> None:
@@ -35,7 +54,7 @@ def ensure_bgr(image: np.ndarray) -> np.ndarray:
     if image.ndim == 3 and image.shape[2] == 1:
         return cv2.cvtColor(image[:, :, 0], cv2.COLOR_GRAY2BGR)
     if image.ndim == 3 and image.shape[2] == 4:
-        return cv2.cvtColor(image, cv2.COLOR_BGRA2BGR)
+        return _over_white(image[:, :, :3], image[:, :, 3])
     if image.ndim == 3 and image.shape[2] == 3:
         return image
     raise ValueError(f"Desteklenmeyen görüntü biçimi: {image.shape}")

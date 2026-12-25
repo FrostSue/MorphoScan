@@ -1,12 +1,15 @@
 import itertools
 import json
+import struct
+import zlib
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
 from src.utils import (
-    load_image, make_sample_document, order_corners, resize_with_aspect, save_image,
+    ensure_bgr, load_image, make_sample_document, order_corners, resize_with_aspect, save_image,
 )
 
 EXPECTED = Path(__file__).parent / "expected_corners.json"
@@ -58,6 +61,46 @@ def test_load_image_tells_missing_file_from_corrupt_file(tmp_path):
         (tmp_path / name).write_bytes(content)
         with pytest.raises(ValueError):
             load_image(str(tmp_path / name))
+
+
+def test_load_image_rejects_gigapixel_header_with_value_error(tmp_path):
+    """OpenCV bu dosyada None dönmek yerine hata verir; toplu işlem durmamalı."""
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    header = struct.pack(">IIBBBBB", 60000, 60000, 8, 2, 0, 0, 0)
+    (tmp_path / "dev.png").write_bytes(
+        b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(b"\0" * 100)) + chunk(b"IEND", b""))
+    with pytest.raises(ValueError):
+        load_image(str(tmp_path / "dev.png"))
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16])
+def test_transparent_png_is_read_on_white_paper(tmp_path, dtype):
+    full = np.iinfo(dtype).max
+    page = np.zeros((40, 30, 4), dtype)  # Saydam zemin üzerinde siyah yazı
+    page[10:20, 5:25, 3] = full
+    save_image(page, str(tmp_path / "saydam.png"))
+    img = load_image(str(tmp_path / "saydam.png"))
+    assert img.dtype == np.uint8 and img.shape == (40, 30, 3)
+    assert (img[10:20, 5:25] == 0).all()
+    assert (img[:10] == 255).all()
+    np.testing.assert_array_equal(ensure_bgr((page // (full // 255)).astype(np.uint8)), img)
+
+
+def test_phone_photo_is_rotated_by_its_exif_orientation(tmp_path):
+    """Telefonlar dikey çekimi yan kaydedip yönü EXIF'e yazar."""
+    image = np.full((60, 100, 3), 255, np.uint8)
+    image[:, :50] = 0
+    jpeg = cv2.imencode(".jpg", image)[1].tobytes()
+    tiff = b"MM\x00\x2a" + struct.pack(">IH", 8, 1) + struct.pack(">HHIHH", 0x0112, 3, 1, 6, 0) + bytes(4)
+    exif = b"Exif\x00\x00" + tiff
+    (tmp_path / "telefon.jpg").write_bytes(
+        jpeg[:2] + b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif + jpeg[2:])
+    img = load_image(str(tmp_path / "telefon.jpg"))
+    assert img.shape[:2] == (100, 60)
+    assert img[:40].mean() < 20 and img[60:].mean() > 235
 
 
 def test_save_image_raises_when_file_cannot_be_written(tmp_path):
