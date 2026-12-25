@@ -53,10 +53,10 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 
 - Belge sınırını otomatik bulma: kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran belgeler, renkli kağıtlar ve içinde reklam bloğu olan fişler dahil
 - 4 noktalı perspektif dönüşümü ile eğik çekimi kuşbakışı düz sayfaya çevirme
-- Gölge ve eşit olmayan aydınlatmayı temizleyen siyah-beyaz tarayıcı çıktısı
+- Gölge ve eşit olmayan aydınlatmayı temizleyen, siyah şerit, logo ve QR kodlarını dolu tutan siyah-beyaz tarayıcı çıktısı
 - Güvenilir sınır bulunamazsa fotoğrafı yanlış kırpmak yerine tam kare kullanma ve bunu güven skoruyla bildirme
 - İsteğe bağlı (`--panel`), ara adımları gösteren 6 panelli işlem görseli
-- Tek görüntü ve toplu klasör işleme modları
+- Tek görüntü ve toplu klasör işleme modları (JPG, PNG, WebP, BMP, TIFF)
 - Toplu işlem sonrası orijinal ve taramayı yan yana gösteren, kategoriye göre filtrelenebilen HTML sonuç galerisi
 - Sentetik test belgesi üretici ve pytest test paketi
 
@@ -104,9 +104,15 @@ Görüntü sınırına dayanan kenarlar ancak kağıt rengi gerçekten kadrajın
 
 Hiçbir aday yeterince güçlü değilse belge kadrajı dolduruyordur (düz tarama) ya da sınırı güvenilir biçimde bulunamamıştır; bu durumda fotoğraf yanlış kırpılmaz, tam kare kullanılır.
 
-### 4. Gölge Temizleme
+### 4. Gölge Temizleme ve Siyah Baskının Korunması
 
 Düzeltilmiş belgenin gri tonunda, görüntü boyutuna göre ölçeklenen bir çekirdekle morfolojik kapama yapılarak yazısız "kağıt arka planı" kestirilir. Görüntü bu arka plana bölünerek gölge ve eşit olmayan aydınlatma silinir, ardından Gaussian adaptif eşikleme uygulanır. Normalize görüntüde zaten açık olan pikseller beyaza sabitlenerek kağıt zeminindeki karıncalanma engellenir.
+
+Bu yöntem her pikseli yakın çevresiyle karşılaştırdığından tek başına kullanıldığında geniş siyah alanların içini boşaltır: siyah bir şeridin ortasındaki pikselin çevresi de siyahtır ve kağıt sanılır. Bu yüzden kalın koyu alanlar ayrıca aranır. Dar bir kapamadan sonra bile koyu kalan yer kalın demektir; çok geniş bir kapama ise kağıdın o bölgedeki parlaklığını verir. Kağıdın yarısından koyu olan kalın alanlar siyah bırakılır. Baskı ile gölge üç kuralla ayrılır:
+
+- **Tarama kenarına değen koyuluğa dokunulmaz.** El gölgesi, parmak ve masa kareye hep kenardan girer; baskının çevresinde ise kağıt vardır.
+- **Sınırı yumuşak alana dokunulmaz.** Eşik biraz gevşetilince alan hızla büyüyorsa bu bir gölge veya ton geçişidir.
+- **Üzerinde daha koyu yazı olan renkli şeride dokunulmaz.** Şerit siyaha boyansaydı yazı kaybolurdu.
 
 ---
 
@@ -136,6 +142,7 @@ Ham Fotoğraf
 │  • Morfolojik arka plan kestirimi ile    │
 │    aydınlatma normalizasyonu             │
 │  • Adaptif Gaussian Eşikleme             │
+│  • Kalın siyah baskıları dolu bırakma    │
 └──────────────┬───────────────────────────┘
                │ düzeltilmiş belge
                ▼
@@ -186,7 +193,8 @@ MorphoScan/
 └── outputs/                 # Çıktılar (depoya eklenmez)
     ├── taramalar/           # Tarama sonuçları
     ├── paneller/            # 6 panelli işlem görselleri (yalnızca --panel ile)
-    └── gallery.html         # Toplu işlem galerisi
+    ├── gallery.html         # Toplu işlem galerisi
+    └── kaynaklar.json       # Hangi taramanın hangi fotoğraftan geldiği
 ```
 
 ---
@@ -239,7 +247,9 @@ python main.py --batch data/samples/
 python main.py --batch data/samples/ --panel
 ```
 
-Klasördeki bozuk veya okunamayan dosyalar atlanır ve işlem sonunda listelenir. Aynı adlı farklı uzantılı dosyaların (`fis.jpg`, `fis.png`) çıktıları birbirinin üzerine yazılmaz, adlarına uzantı eklenir. `--image` ile `--batch` birlikte kullanılamaz.
+Desteklenen biçimler JPG, PNG, WebP, BMP ve TIFF'tir. iPhone'un HEIC biçimi okunamaz; fotoğrafı JPG'ye çevirmek veya telefonda **Ayarlar > Kamera > Biçimler > En Uyumlu** seçeneğini açmak gerekir. Klasördeki desteklenmeyen, bozuk veya okunamayan dosyalar diğerlerini engellemez ve işlem sonunda listelenir. Alt klasörlere girilmez.
+
+Farklı fotoğraflar aynı adı taşıyorsa (`ocak/fis.jpg` ve `subat/fis.jpg` gibi) taramaları birbirinin üzerine yazılmaz, ikincisi `fis_2` adını alır. Aynı fotoğraf yeniden işlendiğinde ise eski taraması yenilenir. `--image` ile `--batch` birlikte kullanılamaz.
 
 Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda açtığınızda her görüntünün orijinalini ve tarama çıktısını yan yana (`--panel` ile işlem panelini ve taramayı alt alta) görebilir, kategoriye göre filtreleyebilir ve görsele tıklayarak tam ekran inceleyebilirsiniz. Görüntüleyicide fare tekerleği imlecin olduğu noktaya yakınlaştırır (10 kata kadar), sürüklemek kaydırır, çift tık büyütür veya sığdırır; `←` `→` tuşları görseller arasında geçer, `+` `-` `0` yakınlaştırmayı kontrol eder. Dokunmatik ekranda iki parmakla yakınlaştırma da desteklenir.
 
@@ -258,8 +268,8 @@ pip install pytest
 python -m pytest tests -v
 ```
 
-- **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu ve gölge temizleme test edilir.
-- **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk dosyalar ve ad çakışmaları denetlenir.
+- **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu, gölge temizleme ve siyah şerit, renkli şerit üzerindeki yazı ve QR kodunun taramada korunması test edilir.
+- **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk veya desteklenmeyen dosyalar, ad çakışmaları ve yarıda kesilen toplu işlem denetlenir.
 - **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` ve `tests/unseen_photos.json` dosyalarındaki elle işaretlenmiş köşelerle karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
 
 Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır; son ölçümde kullanılan 30 fotoğrafın sayfa adresi ve lisansı `tests/unseen_photos.json` dosyasında yazar. README'deki market fişi bunlardan biridir ve kamu malıdır: [Grocery Store Receipt in Vienna](https://commons.wikimedia.org/wiki/File:Grocery_Store_Receipt_in_Vienna.jpg), Grandmaster Huon.
@@ -316,6 +326,12 @@ Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
 - **Kadrajdan taşan belge ve koyu, dokulu zemin:** Bu ikisi bir araya geldiğinde kenar kanıtı güven eşiğinin altında kalabilir.
 - **Sayfayı bölen gölge veya katlanma:** Belirgin bir gölgenin sınırı veya ışık farkı çok sert bir katlanma ara sıra hâlâ kağıt kenarı sanılır. Sentetik üreticinin gölgeli 150 belgesinin 3'ünde sınır bu yüzden yanlış bulunur.
 - **Kadrajın küçük bir parçası olan belgeler:** Görüntünün %5'inden küçük belgeler aranmaz.
+
+Sınır doğru bulunsa da siyah-beyaz çıktıda kaybolabilen ayrıntılar:
+
+- **Kenara dayanan koyu şerit:** Taramanın kenarına kadar uzanan siyah şerit gölgeden ayırt edilemediği için içi beyaz kalabilir.
+- **Orta tonlu renkli zemin:** Kırmızı veya yeşil panellerde zemin noktalı görünebilir ve üzerindeki açık renkli yazı zor okunabilir.
+- **Çok küçük QR kodları:** Bir karesi fotoğrafta 5 pikselden küçük olan veya üzerine desen basılmış kodlar taramadan okunamayabilir; böyle bir kod gerekiyorsa orijinal fotoğraf saklanmalıdır.
 
 Daha iyi sonuç için belgeyi kendisinden koyu, düz bir zemine koyup dört köşesi de kadrajda olacak şekilde çekmek yeterlidir.
 
