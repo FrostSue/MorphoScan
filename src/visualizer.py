@@ -1,3 +1,4 @@
+import json
 import time
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from .utils import save_image
 
 SCANS_DIR = "taramalar"
 PANELS_DIR = "paneller"
+SOURCES_FILE = "kaynaklar.json"
 
 
 class PipelineVisualizer:
@@ -133,7 +135,31 @@ class PipelineVisualizer:
         plt.close(fig)
         return fig_path
 
-    def process_and_visualize(self, image: np.ndarray, stem: str) -> dict:
+    def _output_stem(self, stem: str, source: str) -> str:
+        """Çıktı adı: aynı fotoğraf yeniden taranırsa aynı ad, başka fotoğrafsa boş bir ad.
+
+        Hangi taramanın hangi fotoğraftan geldiği ``kaynaklar.json`` dosyasında
+        tutulur. Böylece ``ocak/fis.jpg`` ile ``subat/fis.jpg`` birbirinin
+        taramasını silmez. Windows dosya adlarında büyük/küçük harf ayrımı
+        yapmadığından karşılaştırma da yapmaz.
+        """
+        record = self.output_dir / SOURCES_FILE
+        try:
+            sources = dict(json.loads(record.read_text(encoding="utf-8")))
+        except (OSError, ValueError, TypeError):  # Dosya yok veya elle bozulmuş
+            sources = {}
+        source = str(Path(source).resolve())
+        name, n = stem, 1
+        while ((self.scan_dir / f"{name}_tarama.png").exists()
+               and sources.get(name.lower(), source) != source):
+            n += 1
+            name = f"{stem}_{n}"
+        sources[name.lower()] = source
+        record.write_text(json.dumps(sources, ensure_ascii=False, indent=1), encoding="utf-8")
+        return name
+
+    def process_and_visualize(self, image: np.ndarray, stem: str, source: str | None = None) -> dict:
+        """Görüntüyü tarayıp kaydeder. ``source`` verilirse başka fotoğrafın taraması ezilmez."""
         t0 = time.perf_counter()
         detection = self.detector.detect(image)
         t1 = time.perf_counter()
@@ -144,6 +170,8 @@ class PipelineVisualizer:
         enhancement_ms = (t2 - t1) * 1000
         total_ms = (t2 - t0) * 1000
 
+        if source is not None:
+            stem = self._output_stem(stem, source)
         out_path = str(self.scan_dir / f"{stem}_tarama.png")
         save_image(enhancement["result_bw"], out_path)
 
@@ -156,6 +184,9 @@ class PipelineVisualizer:
         print(f"  [✓] Tespit       : {detection_ms:.1f} ms")
         print(f"  [✓] İyileştirme  : {enhancement_ms:.1f} ms")
         print(f"  [✓] Toplam       : {total_ms:.1f} ms")
+        print(f"  [✓] Güven Skoru  : {max(detection['score'], 0.0):.2f}")
+        if detection["fallback_used"]:
+            print("  [!] Güvenilir belge sınırı bulunamadı, fotoğraf kırpılmadı (tam kare)")
         print(f"  [✓] Tarama Çıktı : {out_path}")
         if panel_path:
             print(f"  [✓] İşlem Paneli : {panel_path}")
