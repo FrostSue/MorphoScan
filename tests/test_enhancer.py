@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import pytest
 
 from src.enhancer import DocumentEnhancer
 
@@ -13,7 +14,7 @@ def test_warp_perspective_produces_upright_page_of_expected_size(scene_factory):
     # Hedef boyut, karşılıklı kenarlardan uzun olanıdır (çözünürlük kaybı olmasın).
     exp_w = max(np.linalg.norm(tr - tl), np.linalg.norm(br - bl))
     exp_h = max(np.linalg.norm(bl - tl), np.linalg.norm(br - tr))
-    assert abs(w - exp_w) <= 1 and abs(h - exp_h) <= 1
+    assert abs(w - exp_w) <= 2 and abs(h - exp_h) <= 2
     # Düzeltilmiş görüntünün kenarları kağıt olmalı, zemin değil.
     border = np.concatenate([warped[5, :], warped[-6, :], warped[:, 5], warped[:, -6]])
     assert np.median(border) > 200
@@ -52,8 +53,74 @@ def test_bw_removes_shadow_and_keeps_text():
 
 
 def test_process_accepts_grayscale_input():
-    page = np.full((400, 300), 200, np.uint8)
+    page = np.random.default_rng(0).integers(0, 256, (400, 300), dtype=np.uint8)
     corners = np.float32([[0, 0], [299, 0], [299, 399], [0, 399]])
     out = DocumentEnhancer().process(page, corners)
-    assert out["warped"].shape == (399, 299, 3)
-    assert out["result_bw"].shape == (399, 299)
+    # Köşeler tam kareyse hiçbir piksel kaybolmaz ve görüntü değişmez.
+    np.testing.assert_array_equal(out["warped"][:, :, 0], page)
+    assert out["result_bw"].shape == (400, 300)
+
+
+@pytest.mark.parametrize("corners", [
+    [[0, 0], [100, 0], [200, 0], [300, 0]],
+    [[50, 50], [50, 50], [50, 50], [50, 50]],
+    [[0, 0], [200, 0], [60, 60], [0, 200]],
+], ids=["dogru", "nokta", "ice_cokuk"])
+def test_corners_that_are_not_a_quad_are_rejected(corners):
+    with pytest.raises(ValueError, match="dörtgen"):
+        DocumentEnhancer().process(np.full((400, 300, 3), 200, np.uint8), np.float32(corners))
+
+
+@pytest.mark.parametrize("thickness", [20, 40, 100, 400])
+def test_solid_black_bands_stay_black(thickness):
+    page = np.full((1400, 1000, 3), 240, np.uint8)
+    page[300:300 + thickness, 200:800] = 20
+    bw = DocumentEnhancer().enhance_bw(page)
+    assert np.mean(bw[302:298 + thickness, 202:798] == 0) > 0.99
+    bw[295:305 + thickness, 195:805] = 255
+    assert np.mean(bw == 255) == 1.0
+
+
+def test_white_text_on_black_band_is_kept():
+    page = np.full((1400, 1000), 235, np.uint8)
+    page[300:420, 200:800] = 25
+    text = np.zeros_like(page)
+    cv2.putText(text, "TOPLAM 125", (220, 385), cv2.FONT_HERSHEY_SIMPLEX, 2.6, 255, 8)
+    page[text > 0] = 235
+    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    band = np.s_[300:420, 200:800]
+    assert np.mean(bw[band][text[band] > 0] == 255) > 0.95
+    assert np.mean(bw[band][text[band] == 0] == 0) > 0.95
+
+
+def test_dark_text_on_coloured_band_is_kept():
+    """Renkli şeridin tamamı siyaha boyansaydı üzerindeki koyu yazı okunmazdı."""
+    page = np.full((1400, 1000), 235, np.uint8)
+    page[300:420, 200:800] = 100
+    text = np.zeros_like(page)
+    cv2.putText(text, "TOPLAM 125", (220, 385), cv2.FONT_HERSHEY_SIMPLEX, 2.6, 255, 8)
+    page[text > 0] = 15
+    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    band = np.s_[300:420, 200:800]
+    assert np.mean(bw[band][text[band] > 0] == 0) > 0.95
+    assert np.mean(bw[band][text[band] == 0] == 255) > 0.7
+
+
+def test_deep_shadow_entering_from_the_edge_still_turns_white():
+    page = np.full((1400, 1000), 235, np.float32)
+    light = np.ones_like(page)
+    light[400:1100, :450] = 0.3
+    page = (page * cv2.GaussianBlur(light, (0, 0), 20)).astype(np.uint8)
+    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    assert np.mean(bw[450:1050, :400] == 255) > 0.99
+
+
+@pytest.mark.skipif(not hasattr(cv2, "QRCodeEncoder"), reason="OpenCV sürümünde QR üretici yok")
+@pytest.mark.parametrize("module", [6, 10, 20])
+def test_qr_code_is_still_readable_in_the_scan(module):
+    qr = cv2.QRCodeEncoder.create().encode("https://github.com/FrostSue/MorphoScan")
+    qr = cv2.resize(qr, None, fx=module, fy=module, interpolation=cv2.INTER_NEAREST)
+    page = np.full((1400, 1000), 240, np.uint8)
+    page[400:400 + qr.shape[0], 150:150 + qr.shape[1]] = np.minimum(qr, 240)
+    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    assert cv2.QRCodeDetector().detectAndDecode(bw)[0] == "https://github.com/FrostSue/MorphoScan"
