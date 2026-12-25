@@ -55,6 +55,15 @@ def test_page_filling_the_frame_uses_full_frame(detector):
     np.testing.assert_allclose(result["corners"], [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]], atol=3)
 
 
+@pytest.mark.parametrize("shape", [(3000, 4000, 3), (10000, 1000, 3)])
+def test_full_frame_keeps_every_pixel_of_large_photos(detector, shape):
+    result = detector.detect(np.full(shape, 200, np.uint8))
+    assert result["fallback_used"]
+    h, w = shape[:2]
+    np.testing.assert_array_equal(
+        result["corners"], [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
+
+
 def test_dark_background_region_is_not_selected(detector, scene_factory):
     """Kağıdın yanındaki koyu düz bölge (perde, koyu dosya) belge seçilmemeli."""
     corners = [[480, 300], [820, 300], [820, 1100], [480, 1100]]

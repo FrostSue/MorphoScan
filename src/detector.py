@@ -783,6 +783,11 @@ class DocumentDetector:
             return large
         return scored
 
+    @staticmethod
+    def _frame_corners(image: np.ndarray) -> np.ndarray:
+        h, w = image.shape[:2]
+        return np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
+
     def detect(self, image: np.ndarray) -> dict:
         """Belgenin dört köşesini bulur; güvenilir sınır yoksa tam kareyi döner.
 
@@ -796,7 +801,6 @@ class DocumentDetector:
                 f"(her kenar en az {self.MIN_SIDE} olmalı)"
             )
         small, scale = resize_with_aspect(image, self.max_dim)
-        h, w = small.shape[:2]
         closed = self._apply_morphological_closing(small)
         ctx = self._prepare_scoring(small, closed)
         scored = self._rank(self._candidates(small, closed), ctx)
@@ -804,16 +808,18 @@ class DocumentDetector:
         score = max((s for s, _ in scored), default=-1.0)
         full_frame = score < self.full_frame_score
         if full_frame:
-            corners_small = np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]])
+            # Köşeler küçük kopyadan büyütülmez; yuvarlama sağdan ve alttan birkaç piksel keserdi.
+            corners, corners_small = (self._frame_corners(im) for im in (image, small))
         else:
             quad_score, quad = self._outer_boundary(scored, ctx)
             if quad_score >= score:  # Dış sınır kuralı başka dörtgene geçmediyse
                 quad = self._slide_sides(quad, quad_score, ctx)
             corners_small = self._polish(quad, ctx)
             score = self._score(corners_small, ctx)
+            corners = corners_small / scale
 
         return {
-            "corners": corners_small / scale,
+            "corners": corners,
             "corners_small": corners_small,
             "closed_gray": cv2.cvtColor(closed, cv2.COLOR_BGR2GRAY),
             "small_image": small,
