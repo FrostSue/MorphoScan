@@ -36,7 +36,8 @@ body.lock{overflow:hidden}
 .head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#0d1117;font-size:.85rem}
 .head b{color:#58a6ff}
 .badge{font-size:.75rem;padding:2px 10px;border-radius:10px;background:#1f3d2b;color:#7ee2a8}
-.badge.full{background:#3d2f1f;color:#f0b46b}
+.badge.check{background:#3d2f1f;color:#f0b46b}
+.card.check{border-color:#6b4f2a}
 .card img{width:100%;display:block;cursor:zoom-in;background:#0d1117}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:2px;align-items:start;background:#0d1117}
 .pair figure{margin:0}
@@ -178,11 +179,13 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') show(idx - 1);
 });
 
-// ---- Kategori filtreleri ----
+// ---- Kategori ve "kontrol et" filtreleri ----
 document.querySelectorAll('.filters button').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('.filters button').forEach(b => b.classList.toggle('active', b === btn));
   document.querySelectorAll('.card').forEach(c => {
-    c.style.display = (btn.dataset.cat === 'all' || c.dataset.cat === btn.dataset.cat) ? '' : 'none';
+    const shown = btn.dataset.cat === 'all' || c.dataset.cat === btn.dataset.cat
+      || (btn.dataset.cat === 'check' && c.classList.contains('check'));
+    c.style.display = shown ? '' : 'none';
   });
 }));
 """
@@ -221,7 +224,8 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
     """Toplu işlem sonuçlarından, çıktı dizinine göreli yollarla HTML galeri üretir.
 
     İşlem paneli üretildiyse panel ile tarama alt alta, üretilmediyse orijinal
-    fotoğraf ile tarama yan yana gösterilir.
+    fotoğraf ile tarama yan yana gösterilir. Programın emin olmadığı taramalar
+    (``needs_review``) işaretlenir ve ayrı bir düğmeyle süzülebilir.
     """
     out = Path(output_dir)
     cards = []
@@ -238,10 +242,11 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
                     f'<figure>{scan}<figcaption>Tarama</figcaption></figure></div>')
         else:
             body = scan
-        badge = ('<span class="badge full">Tam kare</span>' if r["fallback_used"]
-                 else f'<span class="badge">Güven {r["score"]:.2f}</span>')
+        label = "Tam kare" if r["fallback_used"] else f'Güven {r["score"]:.2f}'
+        check = " check" if r["needs_review"] else ""
+        badge = f'<span class="badge{check}">{label}{" · Kontrol et" if check else ""}</span>'
         cards.append(
-            f'<div class="card" data-cat="{_category(r["stem"])}">'
+            f'<div class="card{check}" data-cat="{_category(r["stem"])}">'
             f'<div class="head"><b>{stem}</b><span>{r["total_ms"]:.0f} ms {badge}</span></div>'
             f"{body}</div>"
         )
@@ -249,10 +254,14 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
     n = len(results)
     avg = sum(r["total_ms"] for r in results) / n if n else 0.0
     full = sum(1 for r in results if r["fallback_used"])
+    review = sum(1 for r in results if r["needs_review"])
     # Yalnızca sonuçlarda bulunan kategorilerin düğmesi gösterilir; kullanıcının
     # kendi adlandırdığı fotoğraflar "Diğer" altında toplanır.
     present = {_category(r["stem"]) for r in results}
-    buttons = ['<button class="active" data-cat="all">Tümü</button>'] + [
+    buttons = ['<button class="active" data-cat="all">Tümü</button>']
+    if review:
+        buttons.append(f'<button data-cat="check">Kontrol edilecekler ({review})</button>')
+    buttons += [
         f'<button data-cat="{key}">{label}</button>'
         for key, label in CATEGORIES + [("diger", "Diğer")] if key in present
     ]
@@ -272,6 +281,7 @@ def build_gallery(output_dir: str, results: list[dict]) -> str:
   <div class="stat"><span>{avg:.0f} ms</span><small>Ortalama Süre</small></div>
   <div class="stat"><span>{n - full}</span><small>Belge Sınırı Bulundu</small></div>
   <div class="stat"><span>{full}</span><small>Tam Kare</small></div>
+  <div class="stat"><span>{review}</span><small>Kontrol Edilecek</small></div>
 </div>
 <div class="filters">{''.join(buttons)}</div>
 <div class="grid">{''.join(cards)}</div>

@@ -68,6 +68,22 @@ def test_gallery_offers_only_categories_that_are_present(monkeypatch, tmp_path, 
     assert re.findall(r'<button[^>]*data-cat="([^"]+)"', page) == ["all", "makbuz", "diger"]
 
 
+def test_uncertain_scans_are_marked_for_review(monkeypatch, tmp_path, photos, capsys):
+    save_image(np.full((400, 300, 3), 240, np.uint8), str(photos / "duz.png"))
+    out = tmp_path / "çıktı"
+    run(monkeypatch, "--batch", photos, "--output-dir", out)
+    assert "Kontrol edilmeli (1): duz" in capsys.readouterr().out
+    page = (out / "gallery.html").read_text(encoding="utf-8")
+    assert "Kontrol edilecekler (1)" in page
+    assert page.count('class="card check"') == 1 and page.count('class="card"') == 2
+
+
+def test_low_score_is_reported_even_when_the_photo_was_cropped(monkeypatch, tmp_path, photos, capsys):
+    monkeypatch.setattr("src.visualizer.REVIEW_SCORE", 1.1)
+    run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", tmp_path / "out")
+    assert "yanlış kırpılmış olabilir" in capsys.readouterr().out
+
+
 def test_single_image_writes_only_the_scan(monkeypatch, tmp_path, photos):
     out = tmp_path / "çıktı"
     run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", out)

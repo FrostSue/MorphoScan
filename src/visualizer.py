@@ -12,6 +12,7 @@ from .utils import save_image
 SCANS_DIR = "taramalar"
 PANELS_DIR = "paneller"
 SOURCES_FILE = "kaynaklar.json"
+REVIEW_SCORE = 0.80  # Güven skoru bunun altındaki taramalar "kontrol et" diye işaretlenir
 
 
 class PipelineVisualizer:
@@ -187,6 +188,8 @@ class PipelineVisualizer:
         print(f"  [✓] Güven Skoru  : {max(detection['score'], 0.0):.2f}")
         if detection["fallback_used"]:
             print("  [!] Güvenilir belge sınırı bulunamadı, fotoğraf kırpılmadı (tam kare)")
+        elif detection["score"] < REVIEW_SCORE:
+            print("  [!] Güven skoru düşük, belge yanlış kırpılmış olabilir; taramayı kontrol edin")
         print(f"  [✓] Tarama Çıktı : {out_path}")
         if panel_path:
             print(f"  [✓] İşlem Paneli : {panel_path}")
@@ -199,4 +202,5 @@ class PipelineVisualizer:
             "corners": detection["corners"],
             "fallback_used": detection["fallback_used"],
             "score": detection["score"],
+            "needs_review": detection["fallback_used"] or detection["score"] < REVIEW_SCORE,
         }

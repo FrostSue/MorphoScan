@@ -136,6 +136,9 @@ def run_batch(directory: str, output_dir: str, panel: bool) -> None:
     print(f"    İşlenen        : {len(results)}/{len(files)} görüntü")
     print(f"    Ortalama süre  : {avg_ms:.1f} ms/görüntü")
     print(f"    Galeri         : {gallery_path}")
+    review = [r["stem"] for r in results if r["needs_review"]]
+    if review:
+        print(f"    Kontrol edilmeli ({len(review)}): {', '.join(review)}")
     if skipped:
         print(f"    Atlanan dosyalar ({len(skipped)}): {', '.join(skipped)}")
     if unsupported_note:
