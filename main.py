@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 
 from src.gallery import build_gallery
+from src.pdf import write_pdf
 from src.visualizer import PipelineVisualizer
 from src.utils import load_image, generate_sample_document
 
@@ -23,12 +24,14 @@ Kullanım Örnekleri:
   python main.py --image belge.jpg
   python main.py --batch data/samples/
   python main.py --batch data/samples/ --panel
+  python main.py --batch data/samples/ --pdf
   python main.py --generate-samples
 
 Çıktılar:
   outputs/taramalar/   tarama sonuçları
   outputs/paneller/    6 panelli işlem görselleri (yalnızca --panel ile)
   outputs/gallery.html toplu işlem galerisi
+  outputs/taramalar.pdf bütün taramalar tek dosyada (yalnızca --pdf ile)
 
 Desteklenen biçimler: JPG, PNG, WebP, BMP, TIFF (iPhone'un HEIC biçimi desteklenmez)
         """,
@@ -45,6 +48,11 @@ Desteklenen biçimler: JPG, PNG, WebP, BMP, TIFF (iPhone'un HEIC biçimi destekl
         "--panel",
         action="store_true",
         help="Her görüntü için ara adımları gösteren 6 panelli işlem görselini de üret",
+    )
+    p.add_argument(
+        "--pdf",
+        action="store_true",
+        help="Taramaları tek PDF dosyasında topla (her sayfada bir tarama)",
     )
     p.add_argument(
         "--output-dir",
@@ -71,7 +79,18 @@ def make_visualizer(output_dir: str, panel: bool) -> PipelineVisualizer:
         sys.exit(1)
 
 
-def run_single(image_path: str, output_dir: str, panel: bool) -> None:
+def save_pdf(scan_paths: list[str], path: Path) -> bool:
+    """PDF'i yazar; yazılamazsa (örneğin eski kopya açıksa) nedenini söyler."""
+    try:
+        print(f"    PDF            : {write_pdf(scan_paths, str(path))} ({len(scan_paths)} sayfa)")
+        return True
+    except OSError as exc:
+        print(f"[HATA] PDF yazılamadı: {path} ({exc.strerror}). "
+              "Dosya başka bir programda açıksa kapatıp yeniden deneyin.")
+        return False
+
+
+def run_single(image_path: str, output_dir: str, panel: bool, pdf: bool = False) -> None:
     print(f"\n[→] Görüntü işleniyor: {image_path}")
     path = Path(image_path)
     try:
@@ -82,9 +101,11 @@ def run_single(image_path: str, output_dir: str, panel: bool) -> None:
         print(f"[HATA] {exc}{heic_hint([path])}")
         sys.exit(1)
     print(f"\n[✓] Tamamlandı — {result['total_ms']:.1f} ms")
+    if pdf and not save_pdf([result["scan_path"]], Path(result["scan_path"]).with_suffix(".pdf")):
+        sys.exit(1)
 
 
-def run_batch(directory: str, output_dir: str, panel: bool) -> None:
+def run_batch(directory: str, output_dir: str, panel: bool, pdf: bool = False) -> None:
     folder = Path(directory)
     if not folder.is_dir():
         print(f"[HATA] Klasör bulunamadı: {directory}")
@@ -136,6 +157,7 @@ def run_batch(directory: str, output_dir: str, panel: bool) -> None:
     print(f"    İşlenen        : {len(results)}/{len(files)} görüntü")
     print(f"    Ortalama süre  : {avg_ms:.1f} ms/görüntü")
     print(f"    Galeri         : {gallery_path}")
+    pdf_ok = not pdf or save_pdf([r["scan_path"] for r in results], Path(output_dir) / "taramalar.pdf")
     review = [r["stem"] for r in results if r["needs_review"]]
     if review:
         print(f"    Kontrol edilmeli ({len(review)}): {', '.join(review)}")
@@ -145,6 +167,8 @@ def run_batch(directory: str, output_dir: str, panel: bool) -> None:
         print(f"    {unsupported_note}")
     if stopped:
         sys.exit(130)
+    if not pdf_ok:
+        sys.exit(1)
 
 
 def ensure_unicode_output() -> None:
@@ -170,11 +194,11 @@ def main() -> None:
         return
 
     if args.image:
-        run_single(args.image, output_dir=args.output_dir, panel=args.panel)
+        run_single(args.image, output_dir=args.output_dir, panel=args.panel, pdf=args.pdf)
         return
 
     if args.batch:
-        run_batch(args.batch, output_dir=args.output_dir, panel=args.panel)
+        run_batch(args.batch, output_dir=args.output_dir, panel=args.panel, pdf=args.pdf)
         return
 
     parser.print_help()

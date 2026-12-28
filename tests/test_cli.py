@@ -84,6 +84,28 @@ def test_low_score_is_reported_even_when_the_photo_was_cropped(monkeypatch, tmp_
     assert "yanlış kırpılmış olabilir" in capsys.readouterr().out
 
 
+def test_batch_collects_the_scans_in_one_pdf(monkeypatch, tmp_path, photos, capsys):
+    out = tmp_path / "çıktı"
+    run(monkeypatch, "--batch", photos, "--pdf", "--output-dir", out)
+    assert "(2 sayfa)" in capsys.readouterr().out
+    assert (out / "taramalar.pdf").read_bytes().count(b"/Type /Page ") == 2
+
+
+def test_single_image_pdf_is_written_next_to_the_scan(monkeypatch, tmp_path, photos):
+    run(monkeypatch, "--image", photos / "tatil.png", "--pdf", "--output-dir", tmp_path / "out")
+    assert names(tmp_path / "out" / "taramalar") == ["tatil_tarama.pdf", "tatil_tarama.png"]
+
+
+def test_pdf_that_cannot_be_written_does_not_lose_the_scans(monkeypatch, tmp_path, photos, capsys):
+    out = tmp_path / "çıktı"
+    (out / "taramalar.pdf").mkdir(parents=True)  # Yazılamayan hedef, açık dosya gibi davranır
+    with pytest.raises(SystemExit) as exc:
+        run(monkeypatch, "--batch", photos, "--pdf", "--output-dir", out)
+    assert exc.value.code == 1
+    assert "PDF yazılamadı" in capsys.readouterr().out
+    assert len(names(out / "taramalar")) == 2 and (out / "gallery.html").is_file()
+
+
 def test_single_image_writes_only_the_scan(monkeypatch, tmp_path, photos):
     out = tmp_path / "çıktı"
     run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", out)
