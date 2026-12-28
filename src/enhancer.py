@@ -4,11 +4,15 @@ from .utils import ensure_bgr, order_corners
 
 
 class DocumentEnhancer:
+    PAPER_WHITE = 215  # Normalize görüntüde bundan açık pikseller her zaman kağıttır
+    INK_BLACK = 130    # ...bundan koyu pikseller ise dokulu kağıtta bile yazı sayılır
+
     def __init__(self, adaptive_block_size: int = 21, adaptive_c: int = 10,
-                 solid_ratio: float = 0.5):
+                 solid_ratio: float = 0.5, texture_gain: float = 20.0):
         self.adaptive_block_size = adaptive_block_size
         self.adaptive_c = adaptive_c
         self.solid_ratio = solid_ratio  # Kağıdın bu oranından koyu geniş alan baskıdır
+        self.texture_gain = texture_gain  # Kağıt dokusunun beyazlık sınırını indirme gücü
 
     def _compute_target_dimensions(self, corners: np.ndarray) -> tuple[int, int]:
         tl, tr, br, bl = corners
@@ -99,6 +103,31 @@ class DocumentEnhancer:
         paper = cv2.resize(paper, (w, h), interpolation=cv2.INTER_LINEAR)
         return (kept > 0) & (gray < self.solid_ratio * paper)
 
+    def _paper_limit(self, normalized: np.ndarray, block: int) -> np.ndarray | int:
+        """Hangi parlaklıktan açık piksellerin kağıt sayılacağı; dokulu kağıtta aşağı iner.
+
+        Dokulu, desenli veya kumlu çıkmış kağıtta zeminin kendisi yer yer koyulaşır ve
+        sabit sınırla nokta nokta siyah çıkar. Zemin karelere bölünür, her karede ince
+        pürüzün (pikselin yakın çevresinden farkının) ne kadar büyük olduğu ölçülür.
+
+        Karenin en düz çeyreğine bakılır: doku her yeri kaplar, yazının veya barkodun
+        arasında ise düz kağıt kalır. Bu yüzden yoğun yazı doku sanılmaz.
+        """
+        h, w = normalized.shape
+        if min(h, w) < 300:  # Bu boyutta harfler de 1-2 pikseldir, dokudan ayırt edilemez
+            return self.PAPER_WHITE
+        image = normalized.astype(np.float32)
+        grain = cv2.absdiff(image, cv2.GaussianBlur(image, (0, 0), block / 14))
+        side, n = min(h, w) / 10, 32  # Kare kenarı ve her kareden alınan örnek sayısı (n x n)
+        rows, cols = round(h / side), round(w / side)
+        ys = ((np.arange(rows * n) + 0.5) * h / (rows * n)).astype(int)
+        xs = ((np.arange(cols * n) + 0.5) * w / (cols * n)).astype(int)
+        cells = grain[np.ix_(ys, xs)].reshape(rows, n, cols, n)
+        texture = np.percentile(cells, 25, axis=(1, 3)).astype(np.float32)
+        texture = cv2.blur(texture, (3, 3), borderType=cv2.BORDER_REPLICATE)
+        limit = np.clip(255 - self.texture_gain * texture, self.INK_BLACK, self.PAPER_WHITE)
+        return cv2.resize(limit, (w, h), interpolation=cv2.INTER_LINEAR)
+
     def enhance_bw(self, warped: np.ndarray) -> np.ndarray:
         gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
         normalized = self._normalize_illumination(gray)
@@ -113,7 +142,7 @@ class DocumentEnhancer:
         )
         # Kağıt zemininde yerel eşiklemenin ürettiği karıncalanmayı bastırır:
         # yalnızca normalize edilmiş görüntüde gerçekten koyu olan pikseller siyah kalır.
-        binary[normalized > 215] = 255
+        binary[normalized > self._paper_limit(normalized, block)] = 255
         binary[self._solid_print_mask(gray, block)] = 0
         return binary
 

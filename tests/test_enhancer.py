@@ -115,6 +115,45 @@ def test_deep_shadow_entering_from_the_edge_still_turns_white():
     assert np.mean(bw[450:1050, :400] == 255) > 0.99
 
 
+def _text_page(paper, seed=3):
+    """Kağıt görüntüsüne yazı basar; (sayfa, yazı maskesi) döner."""
+    text = np.zeros(paper.shape, np.uint8)
+    for row in range(200, 1300, 150):
+        cv2.putText(text, "Fatura 125,40", (120, row), cv2.FONT_HERSHEY_SIMPLEX, 2, 255, 5)
+    page = np.where(text > 0, 40, paper)
+    return cv2.cvtColor(np.clip(page, 0, 255).astype(np.uint8), cv2.COLOR_GRAY2BGR), text > 0
+
+
+def _grainy(shape):
+    return 200 + np.random.default_rng(3).normal(0, 13, shape)
+
+
+def _woven(shape):
+    y, x = np.mgrid[:shape[0], :shape[1]]
+    return 200 + 22 * np.sign(np.sin(x * 2 * np.pi / 5)) * np.sign(np.sin(y * 2 * np.pi / 5))
+
+
+@pytest.mark.parametrize("texture", [_grainy, _woven], ids=["kumlu", "dokuma"])
+def test_textured_paper_turns_white_and_keeps_the_text(texture):
+    page, text = _text_page(texture((1400, 1000)))
+    away = cv2.dilate(text.astype(np.uint8), np.ones((9, 9), np.uint8)) == 0
+    speckled = DocumentEnhancer(texture_gain=0).enhance_bw(page)
+    clean = DocumentEnhancer().enhance_bw(page)
+    assert np.mean(speckled[away] == 0) > 0.05  # Kural olmasaydı zemin noktalı çıkardı
+    assert np.mean(clean[away] == 0) < 0.005
+    assert np.mean(clean[text] == 0) > 0.95
+
+
+def test_dense_print_is_not_mistaken_for_paper_texture():
+    paper = np.full((1400, 1000), 235, np.uint8)
+    page, _ = _text_page(paper)
+    for x in range(100, 900, 8):  # Barkod: 4 piksel çizgi, 4 piksel boşluk
+        page[1000:1200, x:x + 4] = 60
+    page[300:330, 100:900:3] = 170  # Soluk ince baskı
+    with_rule = DocumentEnhancer().enhance_bw(page)
+    np.testing.assert_array_equal(with_rule, DocumentEnhancer(texture_gain=0).enhance_bw(page))
+
+
 @pytest.mark.skipif(not hasattr(cv2, "QRCodeEncoder"), reason="OpenCV sürümünde QR üretici yok")
 @pytest.mark.parametrize("module", [6, 10, 20])
 def test_qr_code_is_still_readable_in_the_scan(module):
