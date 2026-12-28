@@ -34,7 +34,7 @@ Fiş, fatura, dilekçe veya ders notu göndermemiz gerektiğinde çoğumuzun eli
 
 Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış, gölge silinmiş, yazılar okunaklı kalmış.
 
-**Örnek kullanım:** Ay sonunda masraf bildirecek biri, biriken fişlerin fotoğraflarını tek klasöre koyar ve `python main.py --batch fisler/` komutunu çalıştırır. Her fiş için ayrı bir tarama ve hepsini orijinaliyle yan yana gösteren bir galeri oluşur. Çoğu fişte elle kırpma gerekmez; sistemin sınırından emin olamadıkları kırpılmadan bırakılır ve galeride "Tam kare" etiketiyle görünür.
+**Örnek kullanım:** Ay sonunda masraf bildirecek biri, biriken fişlerin fotoğraflarını tek klasöre koyar ve `python main.py --batch fisler/ --pdf` komutunu çalıştırır. Her fiş için ayrı bir tarama, hepsini orijinaliyle yan yana gösteren bir galeri ve göndermeye hazır tek bir PDF oluşur. Çoğu fişte elle kırpma gerekmez; sistemin emin olamadıkları galeride "Kontrol et" etiketiyle ayrılır.
 
 | Durum | Fotoğraftaki sorun | MorphoScan ne sağlar? |
 |---|---|---|
@@ -45,7 +45,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 | Kişisel bilgi içeren belge | Belgeyi bulut tabanlı bir uygulamaya yüklemek istenmeyebilir | İnternet bağlantısı kullanmadan, tamamen kendi bilgisayarında işleme |
 | Sıradan bilgisayar | Derin öğrenme modelleri büyük dosyalar ve çoğu zaman GPU ister | GPU ve model dosyası olmadan, görüntü başına ortalama bir saniye |
 
-**Ne yapmaz?** Yazıyı metne çevirmez (OCR yoktur) ve PDF üretmez; çıktı siyah-beyaz bir PNG görüntüdür. Taranan kopya, belgenin aslının yerine geçmez. Zorlandığı fotoğraflar [bilinen sınırlamalar](#bilinen-sınırlamalar) bölümünde açıkça listelenmiştir.
+**Ne yapmaz?** Yazıyı metne çevirmez (OCR yoktur); çıktı siyah-beyaz bir PNG görüntüdür, PDF de bu görüntülerden oluşur ve içinde metin aranamaz. Taranan kopya, belgenin aslının yerine geçmez. Zorlandığı fotoğraflar [bilinen sınırlamalar](#bilinen-sınırlamalar) bölümünde açıkça listelenmiştir.
 
 ---
 
@@ -54,7 +54,10 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 - Belge sınırını otomatik bulma: kadraj dışına taşan uzun fişler, kareyi neredeyse dolduran belgeler, renkli kağıtlar ve içinde reklam bloğu olan fişler dahil
 - 4 noktalı perspektif dönüşümü ile eğik çekimi kuşbakışı düz sayfaya çevirme
 - Gölge ve eşit olmayan aydınlatmayı temizleyen, siyah şerit ve logoları dolu tutan siyah-beyaz tarayıcı çıktısı
+- Dokulu, desenli veya kumlu çıkmış kağıtta zeminin noktalanmasını önleyen, kağıda göre ayarlanan beyazlık sınırı
 - Güvenilir sınır bulunamazsa fotoğrafı yanlış kırpmak yerine tam kare kullanma ve bunu güven skoruyla bildirme
+- Emin olunmayan taramaları "Kontrol et" diye işaretleme
+- İsteğe bağlı (`--pdf`), bütün taramaları A4 sayfalarda toplayan tek PDF dosyası
 - İsteğe bağlı (`--panel`), ara adımları gösteren 6 panelli işlem görseli
 - Tek görüntü ve toplu klasör işleme modları (JPG, PNG, WebP, BMP, TIFF)
 - Toplu işlem sonrası orijinal ve taramayı yan yana gösteren, kategoriye göre filtrelenebilen HTML sonuç galerisi
@@ -100,7 +103,7 @@ Görüntü sınırına dayanan kenarlar ancak kağıt rengi gerçekten kadrajın
 
 **Kenarları yerine oturtma:** En iyi 30 adayın her kenarı, çevresindeki 14 piksel içinde en güçlü renk geçişine RANSAC ile yeniden oturtulur; puan yükselmezse eski hali korunur. Seçilen dörtgenin kenarları küçük adımlarla kaydırılarak da denenir ve son olarak kapanmamış görüntüdeki kenara oturtulur, çünkü kapama köşeleri yuvarlar ve kenarı birkaç piksel kaydırır.
 
-**Güven skoru:** Dört kenarın puanı tek bir sayıda birleştirilir: `0,60 × kenarların ortalaması + 0,25 × en zayıf kenar + 0,15 × √(alan oranı)`. En zayıf kenarın ayrıca sayılması, üç kenarı sağlam ama dördüncüsü uydurma olan dörtgenleri geriye iter. En iyi adayın skoru 0,45'in altında kalırsa fotoğraf kırpılmaz. Skor bir olasılık değildir: 0,80, "%80 ihtimalle doğru" anlamına gelmez.
+**Güven skoru:** Dört kenarın puanı tek bir sayıda birleştirilir: `0,60 × kenarların ortalaması + 0,25 × en zayıf kenar + 0,15 × √(alan oranı)`. En zayıf kenarın ayrıca sayılması, üç kenarı sağlam ama dördüncüsü uydurma olan dörtgenleri geriye iter. En iyi adayın skoru 0,45'in altında kalırsa fotoğraf kırpılmaz; 0,80'in altındaki ve kırpılmayan sonuçlar kontrol edilmek üzere işaretlenir. Skor bir olasılık değildir: 0,80, "%80 ihtimalle doğru" anlamına gelmez.
 
 Hiçbir aday yeterince güçlü değilse belge kadrajı dolduruyordur (düz tarama) ya da sınırı güvenilir biçimde bulunamamıştır; bu durumda fotoğraf yanlış kırpılmaz, tam kare kullanılır.
 
@@ -113,6 +116,8 @@ Bu yöntem her pikseli yakın çevresiyle karşılaştırdığından tek başın
 - **Tarama kenarına değen koyuluğa dokunulmaz.** El gölgesi, parmak ve masa kareye hep kenardan girer; baskının çevresinde ise kağıt vardır.
 - **Sınırı yumuşak alana dokunulmaz.** Eşik biraz gevşetilince alan hızla büyüyorsa bu bir gölge veya ton geçişidir.
 - **Üzerinde daha koyu yazı olan renkli şeride dokunulmaz.** Şerit siyaha boyansaydı yazı kaybolurdu.
+
+**Dokulu kağıt:** Dokuma dokulu, desenli veya loş ışıkta kumlu çıkmış kağıtta zeminin kendisi yer yer koyulaşır ve sabit bir beyazlık sınırıyla nokta nokta siyah çıkar. Bu yüzden zemin karelere bölünür ve her karede ince pürüzün, yani piksellerin yakın çevresinden farkının büyüklüğü ölçülür. Pürüz büyükse sınır aşağı iner ve yalnızca zeminden belirgin koyu olan pikseller yazı sayılır; düz kağıtta sınır değişmez. Ölçümde karenin en düz çeyreğine bakılır: doku her yeri kaplar, yazının veya barkodun arasında ise düz kağıt kalır. Böylece yoğun yazı doku sanılmaz. Kısa kenarı 300 pikselden küçük belgelerde harfler de 1-2 piksel olduğundan bu kural uygulanmaz.
 
 ---
 
@@ -142,16 +147,20 @@ Ham Fotoğraf
 │  • Morfolojik arka plan kestirimi ile    │
 │    aydınlatma normalizasyonu             │
 │  • Adaptif Gaussian Eşikleme             │
+│  • Dokulu kağıtta beyazlık sınırını      │
+│    zemine göre ayarlama                  │
 │  • Kalın siyah baskıları dolu bırakma    │
 └──────────────┬───────────────────────────┘
                │ düzeltilmiş belge
                ▼
 ┌──────────────────────────────────────────┐
-│  Aşama 3 — visualizer.py, gallery.py     │
+│  Aşama 3 — visualizer.py, gallery.py,    │
+│            pdf.py                        │
 │  • Taramayı outputs/taramalar'a kaydeder │
 │  • İsteğe bağlı (--panel) 2×3 işlem      │
 │    paneli: outputs/paneller              │
 │  • Toplu işlemde HTML galeri             │
+│  • İsteğe bağlı (--pdf) tek PDF dosyası  │
 └──────────────────────────────────────────┘
 ```
 
@@ -172,12 +181,14 @@ MorphoScan/
 │   ├── enhancer.py          # Aşama 2: Perspektif düzeltme ve iyileştirme
 │   ├── visualizer.py        # Aşama 3: Tarama çıktısı ve isteğe bağlı işlem paneli
 │   ├── gallery.py           # Toplu işlem sonuçları için HTML galeri
+│   ├── pdf.py               # Taramaları tek PDF dosyasında toplar
 │   └── utils.py             # Yardımcılar ve sentetik örnek üretici
 ├── tests/
 │   ├── conftest.py          # Bilinen köşeli sentetik sahne üretici
 │   ├── test_cli.py          # Uçtan uca: çıktı klasörleri, galeri, hatalı girdiler
 │   ├── test_detector.py     # Köşe tespiti: eğik, gölgeli, katlanmış sahneler
 │   ├── test_enhancer.py     # Perspektif düzeltme ve gölge temizleme
+│   ├── test_pdf.py          # PDF yapısı, sayfa yerleşimi, kayıpsız saklama
 │   ├── test_utils.py        # Dosya okuma/yazma, köşe sıralama, örnek üretici
 │   ├── test_real_samples.py # Gerçek fotoğraflarda regresyon testi
 │   ├── expected_corners.json # Geliştirmede kullanılan fotoğrafların gerçek köşeleri
@@ -194,6 +205,7 @@ MorphoScan/
     ├── taramalar/           # Tarama sonuçları
     ├── paneller/            # 6 panelli işlem görselleri (yalnızca --panel ile)
     ├── gallery.html         # Toplu işlem galerisi
+    ├── taramalar.pdf        # Bütün taramalar tek dosyada (yalnızca --pdf ile)
     └── kaynaklar.json       # Hangi taramanın hangi fotoğraftan geldiği
 ```
 
@@ -245,11 +257,18 @@ Tarama `outputs/taramalar/` klasörüne yazılır. `--panel` verilirse morfoloji
 ```bash
 python main.py --batch data/samples/
 python main.py --batch data/samples/ --panel
+
+# Bütün taramaları ayrıca tek PDF dosyasında topla
+python main.py --batch data/samples/ --pdf
 ```
 
 Desteklenen biçimler JPG, PNG, WebP, BMP ve TIFF'tir. iPhone'un HEIC biçimi okunamaz; fotoğrafı JPG'ye çevirmek veya telefonda **Ayarlar > Kamera > Biçimler > En Uyumlu** seçeneğini açmak gerekir. Klasördeki desteklenmeyen, bozuk veya okunamayan dosyalar diğerlerini engellemez ve işlem sonunda listelenir. Alt klasörlere girilmez.
 
 Farklı fotoğraflar aynı adı taşıyorsa (`ocak/fis.jpg` ve `subat/fis.jpg` gibi) taramaları birbirinin üzerine yazılmaz, ikincisi `fis_2` adını alır. Aynı fotoğraf yeniden işlendiğinde ise eski taraması yenilenir. `--image` ile `--batch` birlikte kullanılamaz.
+
+`--pdf` verilirse taramalar `outputs/taramalar.pdf` dosyasında toplanır: her sayfada bir tarama vardır, sayfalar A4'tür ve yatay belgeler yatay sayfaya konur. Dosya her toplu işlemde yeniden yazılır. `--image` ile kullanıldığında PDF, taramanın yanına kaydedilir.
+
+**"Kontrol et" işareti:** Güven skoru 0,80'in altında kalan veya kırpılmayan sonuçlar işlem sonunda listelenir ve galeride işaretlenir; **Kontrol edilecekler** düğmesi yalnızca bunları gösterir. Aşağıdaki 64 gerçek fotoğrafın 32'si bu işareti alır ve hatalı 16 sonucun 13'ü bunların içindedir; işaretsiz 32 sonucun 29'u doğrudur. 0,80 sınırı da bu fotoğraflara bakılarak seçilmiştir, başka fotoğraflarda oranlar değişebilir.
 
 Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda açtığınızda her görüntünün orijinalini ve tarama çıktısını yan yana (`--panel` ile işlem panelini ve taramayı alt alta) görebilir, kategoriye göre filtreleyebilir ve görsele tıklayarak tam ekran inceleyebilirsiniz. Görüntüleyicide fare tekerleği imlecin olduğu noktaya yakınlaştırır (10 kata kadar), sürüklemek kaydırır, çift tık büyütür veya sığdırır; `←` `→` tuşları görseller arasında geçer, `+` `-` `0` yakınlaştırmayı kontrol eder. Dokunmatik ekranda iki parmakla yakınlaştırma da desteklenir.
 
@@ -268,8 +287,8 @@ pip install pytest
 python -m pytest tests -v
 ```
 
-- **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu, gölge temizleme, siyah şeridin ve renkli şerit üzerindeki yazının taramada korunması test edilir.
-- **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk veya desteklenmeyen dosyalar, ad çakışmaları ve yarıda kesilen toplu işlem denetlenir.
+- **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu, gölge temizleme, siyah şeridin ve renkli şerit üzerindeki yazının taramada korunması, dokulu kağıdın beyaza dönmesi ve barkod gibi yoğun baskının doku sanılmaması test edilir.
+- **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk veya desteklenmeyen dosyalar, ad çakışmaları, "Kontrol et" işareti, PDF çıktısı ve yarıda kesilen toplu işlem denetlenir.
 - **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` ve `tests/unseen_photos.json` dosyalarındaki elle işaretlenmiş köşelerle karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
 
 Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır; son ölçümde kullanılan 30 fotoğrafın sayfa adresi ve lisansı `tests/unseen_photos.json` dosyasında yazar. README'deki market fişi bunlardan biridir ve kamu malıdır: [Grocery Store Receipt in Vienna](https://commons.wikimedia.org/wiki/File:Grocery_Store_Receipt_in_Vienna.jpg), Grandmaster Huon.
@@ -330,7 +349,8 @@ Sınırın bulunamadığı veya yanlış bulunduğu durumlar:
 Sınır doğru bulunsa da siyah-beyaz çıktıda kaybolabilen ayrıntılar:
 
 - **Kenara dayanan koyu şerit:** Taramanın kenarına kadar uzanan siyah şerit gölgeden ayırt edilemediği için içi beyaz kalabilir.
-- **Orta tonlu renkli zemin:** Kırmızı veya yeşil panellerde zemin noktalı görünebilir ve üzerindeki açık renkli yazı zor okunabilir.
+- **Renkli panel ve kağıda basılı desen:** Kırmızı veya yeşil panellerin ve koyu güvenlik desenlerinin bir kısmı noktalı kalabilir; üzerlerindeki açık renkli yazı zor okunabilir.
+- **Dokulu kağıtta soluk yazı:** Kağıdın kendi dokusu kadar silik kurşun kalem veya mühür izi zeminle birlikte silinebilir.
 - **Çok küçük baskı:** Fotoğrafta birkaç piksel kalan yazı ve işaretler siyah-beyaza çevrilirken birbirine karışabilir; belgeyi yakından çekmek ayrıntıyı artırır.
 
 Daha iyi sonuç için belgeyi kendisinden koyu, düz bir zemine koyup dört köşesi de kadrajda olacak şekilde çekmek yeterlidir.
