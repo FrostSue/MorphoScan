@@ -58,7 +58,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 - Güvenilir sınır bulunamazsa fotoğrafı yanlış kırpmak yerine tam kare kullanma ve bunu güven skoruyla bildirme
 - Emin olunmayan taramaları "Kontrol et" diye işaretleme
 - İsteğe bağlı (`--pdf`), bütün taramaları A4 sayfalarda toplayan tek PDF dosyası
-- İsteğe bağlı (`--panel`), ara adımları gösteren 6 panelli işlem görseli
+- İsteğe bağlı (`--panel`), ara adımları ve her adımı yapan fonksiyonu gösteren 6 panelli işlem görseli
 - Tek görüntü ve toplu klasör işleme modları (JPG, PNG, WebP, BMP, TIFF)
 - Toplu işlem sonrası orijinal ve taramayı yan yana gösteren, kategoriye göre filtrelenebilen HTML sonuç galerisi
 - Sentetik test belgesi üretici ve pytest test paketi
@@ -163,6 +163,18 @@ Ham Fotoğraf
 │  • İsteğe bağlı (--pdf) tek PDF dosyası  │
 └──────────────────────────────────────────┘
 ```
+
+Ana adımları yapan fonksiyonlar, `--panel` görselindeki kutu başlıklarıyla aynı adı taşır ve panelde de yazar:
+
+| Panel | Adım | Fonksiyon | Dosya |
+|:---:|---|---|---|
+| 1 | Fotoğrafı okuma ve 600 piksele küçültme | `goruntu_okuma`, `goruntu_kucultme` | `utils.py` |
+| 2 | Yazıları silme | `morfolojik_kapama` | `detector.py` |
+| 3 | Üç kaynaktan aday dörtgen üretme | `kenar_adaylari`, `bolge_adaylari`, `dogru_adaylari` | `detector.py` |
+| 3 | Adayları puanlama ve 4 köşeyi seçme | `aday_puanlama`, `dort_kose_bulma` | `detector.py` |
+| 4 | Kuşbakışı düzeltme | `perspektif_duzeltme` | `enhancer.py` |
+| 5 | Gölgeyi silme ve siyah-beyaza çevirme | `golge_temizleme`, `adaptif_esikleme` | `enhancer.py` |
+| 6 | Bütün adımları sırayla çalıştırma ve süre ölçme | `belge_tarama` | `visualizer.py` |
 
 ---
 
