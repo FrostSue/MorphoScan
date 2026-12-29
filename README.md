@@ -60,7 +60,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 - İsteğe bağlı (`--pdf`), bütün taramaları A4 sayfalarda toplayan tek PDF dosyası
 - İsteğe bağlı (`--panel`), ara adımları ve her adımı yapan fonksiyonu gösteren 6 panelli işlem görseli
 - Tek görüntü ve toplu klasör işleme modları (JPG, PNG, WebP, BMP, TIFF)
-- Toplu işlem sonrası orijinal ve taramayı yan yana gösteren, kategoriye göre filtrelenebilen HTML sonuç galerisi
+- Toplu işlem sonrası orijinal ve taramayı yan yana gösteren, ada göre aranabilen ve kategoriye göre filtrelenebilen HTML sonuç galerisi
 - Sentetik test belgesi üretici ve pytest test paketi
 
 ---
@@ -282,7 +282,7 @@ Farklı fotoğraflar aynı adı taşıyorsa (`ocak/fis.jpg` ve `subat/fis.jpg` g
 
 **"Kontrol et" işareti:** Güven skoru 0,80'in altında kalan veya kırpılmayan sonuçlar işlem sonunda listelenir ve galeride işaretlenir; **Kontrol edilecekler** düğmesi yalnızca bunları gösterir. Aşağıdaki 64 gerçek fotoğrafın 32'si bu işareti alır ve hatalı 16 sonucun 13'ü bunların içindedir; işaretsiz 32 sonucun 29'u doğrudur. 0,80 sınırı da bu fotoğraflara bakılarak seçilmiştir, başka fotoğraflarda oranlar değişebilir.
 
-Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda açtığınızda her görüntünün orijinalini ve tarama çıktısını yan yana (`--panel` ile işlem panelini ve taramayı alt alta) görebilir, kategoriye göre filtreleyebilir ve görsele tıklayarak tam ekran inceleyebilirsiniz. Görüntüleyicide fare tekerleği imlecin olduğu noktaya yakınlaştırır (10 kata kadar), sürüklemek kaydırır, çift tık büyütür veya sığdırır; `←` `→` tuşları görseller arasında geçer, `+` `-` `0` yakınlaştırmayı kontrol eder. Dokunmatik ekranda iki parmakla yakınlaştırma da desteklenir.
+Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda açtığınızda her görüntünün orijinalini ve tarama çıktısını yan yana (`--panel` ile işlem panelini ve taramayı alt alta) görebilir, ada göre arayabilir, kategoriye göre filtreleyebilir ve görsele tıklayarak tam ekran inceleyebilirsiniz. Görüntüleyicide fare tekerleği imlecin olduğu noktaya yakınlaştırır (10 kata kadar), sürüklemek kaydırır, çift tık büyütür veya sığdırır; `←` `→` tuşları görseller arasında geçer, `+` `-` `0` yakınlaştırmayı kontrol eder. Dokunmatik ekranda iki parmakla yakınlaştırma da desteklenir.
 
 ### 6. Özel Çıktı Dizini
 
