@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 import main
-from src.utils import load_image, save_image
+from src.utils import goruntu_kaydetme, goruntu_okuma
 
 CORNERS = [[150, 120], [750, 120], [750, 1080], [150, 1080]]
 
@@ -35,8 +35,8 @@ def gallery_images(page: Path) -> list[Path]:
 def photos(tmp_path, scene_factory):
     """İçinde iki fotoğraf bulunan, adında Türkçe karakter ve boşluk olan klasör."""
     folder = tmp_path / "Masaüstü fişleri"
-    save_image(scene_factory(CORNERS, seed=1), str(folder / "makbuz_şubat #1.jpg"))
-    save_image(scene_factory(CORNERS, seed=2), str(folder / "tatil.png"))
+    goruntu_kaydetme(scene_factory(CORNERS, seed=1), str(folder / "makbuz_şubat #1.jpg"))
+    goruntu_kaydetme(scene_factory(CORNERS, seed=2), str(folder / "tatil.png"))
     return folder
 
 
@@ -69,7 +69,7 @@ def test_gallery_offers_only_categories_that_are_present(monkeypatch, tmp_path, 
 
 
 def test_uncertain_scans_are_marked_for_review(monkeypatch, tmp_path, photos, capsys):
-    save_image(np.full((400, 300, 3), 240, np.uint8), str(photos / "duz.png"))
+    goruntu_kaydetme(np.full((400, 300, 3), 240, np.uint8), str(photos / "duz.png"))
     out = tmp_path / "çıktı"
     run(monkeypatch, "--batch", photos, "--output-dir", out)
     assert "Kontrol edilmeli (1): duz" in capsys.readouterr().out
@@ -111,7 +111,7 @@ def test_single_image_writes_only_the_scan(monkeypatch, tmp_path, photos):
     run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", out)
     assert names(out) == ["kaynaklar.json", "taramalar"]
     assert names(out / "taramalar") == ["tatil_tarama.png"]
-    scan = load_image(str(out / "taramalar" / "tatil_tarama.png"))
+    scan = goruntu_okuma(str(out / "taramalar" / "tatil_tarama.png"))
     # Sayfa 600x960 piksel; tarama yalnızca sayfayı içermeli.
     assert abs(scan.shape[1] - 600) < 25 and abs(scan.shape[0] - 960) < 25
 
@@ -152,7 +152,7 @@ def test_image_and_batch_cannot_be_combined(monkeypatch, tmp_path):
 def test_same_name_never_overwrites_the_scan_of_another_photo(monkeypatch, tmp_path):
     ocak, subat, out = tmp_path / "ocak", tmp_path / "subat", tmp_path / "out"
     for folder, name, tone in ((ocak, "fis.jpg", 240), (ocak, "Fis.png", 230), (subat, "fis.jpg", 220)):
-        save_image(np.full((400, 300, 3), tone, np.uint8), str(folder / name))
+        goruntu_kaydetme(np.full((400, 300, 3), tone, np.uint8), str(folder / name))
     run(monkeypatch, "--batch", ocak, "--output-dir", out)
     run(monkeypatch, "--batch", subat, "--output-dir", out)
     expected = ["fis_2_tarama.png", "fis_3_tarama.png", "fis_tarama.png"]
@@ -187,20 +187,20 @@ def test_single_image_reports_score_and_uncropped_photo(monkeypatch, tmp_path, p
     run(monkeypatch, "--image", photos / "tatil.png", "--output-dir", tmp_path / "out")
     printed = capsys.readouterr().out
     assert "Güven Skoru" in printed and "tam kare" not in printed
-    save_image(np.full((400, 300, 3), 240, np.uint8), str(tmp_path / "duz.png"))
+    goruntu_kaydetme(np.full((400, 300, 3), 240, np.uint8), str(tmp_path / "duz.png"))
     run(monkeypatch, "--image", tmp_path / "duz.png", "--output-dir", tmp_path / "out")
     assert "tam kare" in capsys.readouterr().out
 
 
 def test_opencv_error_in_one_photo_does_not_stop_the_batch(monkeypatch, tmp_path, photos, capsys):
-    original = main.PipelineVisualizer.process_and_visualize
+    original = main.PipelineVisualizer.belge_tarama
 
     def fail_once(self, image, stem, source=None):
         if stem == "tatil":
             raise cv2.error("bellek yetmedi")
         return original(self, image, stem, source)
 
-    monkeypatch.setattr(main.PipelineVisualizer, "process_and_visualize", fail_once)
+    monkeypatch.setattr(main.PipelineVisualizer, "belge_tarama", fail_once)
     run(monkeypatch, "--batch", photos, "--output-dir", tmp_path / "out")
     assert "Atlanan dosyalar (1): tatil.png" in capsys.readouterr().out
 
@@ -209,9 +209,9 @@ def test_interrupted_batch_still_writes_the_gallery(monkeypatch, tmp_path, photo
     def interrupt_second(path):
         if path.endswith("tatil.png"):
             raise KeyboardInterrupt
-        return load_image(path)
+        return goruntu_okuma(path)
 
-    monkeypatch.setattr(main, "load_image", interrupt_second)
+    monkeypatch.setattr(main, "goruntu_okuma", interrupt_second)
     with pytest.raises(SystemExit) as exc:
         run(monkeypatch, "--batch", photos, "--output-dir", tmp_path / "out")
     assert exc.value.code == 130
@@ -231,7 +231,7 @@ def test_output_dir_that_is_a_file_gives_readable_error(monkeypatch, tmp_path, p
 
 def test_gallery_fits_phone_screens_and_shows_tiff_originals(monkeypatch, tmp_path, scene_factory):
     folder, out = tmp_path / "girdi", tmp_path / "out"
-    save_image(scene_factory(CORNERS), str(folder / "belge.tif"))
+    goruntu_kaydetme(scene_factory(CORNERS), str(folder / "belge.tif"))
     run(monkeypatch, "--batch", folder, "--output-dir", out)
     page = (out / "gallery.html").read_text(encoding="utf-8")
     assert 'name="viewport"' in page

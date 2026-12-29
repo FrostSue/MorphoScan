@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .utils import load_image
+from .utils import goruntu_okuma
 
 A4 = (595.28, 841.89)  # Genişlik ve yükseklik, punto (1/72 inç)
 MARGIN = 28.35         # 1 cm
@@ -20,7 +20,7 @@ def _page_layout(width: int, height: int) -> tuple[float, float, float, float, f
     return page_w, page_h, (page_w - w) / 2, (page_h - h) / 2, w, h
 
 
-def write_pdf(scan_paths: list[str], path: str) -> str:
+def pdf_olusturma(scan_paths: list[str], path: str) -> str:
     """Siyah-beyaz taramaları, her sayfada bir tarama olacak şekilde tek PDF'te toplar.
 
     PDF biçiminin gereken kısmı küçük olduğundan ek kütüphane kullanılmaz. Taramalar
@@ -42,7 +42,7 @@ def write_pdf(scan_paths: list[str], path: str) -> str:
         add(b"<< /Type /Pages /Count %d /Kids [%s] >>"
             % (len(pages), b" ".join(b"%d 0 R" % n for n in pages)))
         for number, scan_path in zip(pages, scan_paths):
-            scan = load_image(scan_path)[:, :, 0]
+            scan = goruntu_okuma(scan_path)[:, :, 0]
             height, width = scan.shape
             page_w, page_h, x, y, w, h = _page_layout(width, height)
             add(b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Contents %d 0 R "

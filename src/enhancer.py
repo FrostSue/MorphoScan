@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-from .utils import ensure_bgr, order_corners
+from .utils import ensure_bgr, kose_siralama
 
 
 class DocumentEnhancer:
@@ -24,8 +24,8 @@ class DocumentEnhancer:
         return (round(float(max(width_top, width_bottom))) + 1,
                 round(float(max(height_left, height_right))) + 1)
 
-    def warp_perspective(self, image: np.ndarray, corners: np.ndarray) -> np.ndarray:
-        corners = order_corners(corners)
+    def perspektif_duzeltme(self, image: np.ndarray, corners: np.ndarray) -> np.ndarray:
+        corners = kose_siralama(corners)
         if not (cv2.isContourConvex(corners) and cv2.contourArea(corners) > 1):
             raise ValueError("Verilen dört köşe bir dörtgen oluşturmuyor")
         target_w, target_h = self._compute_target_dimensions(corners)
@@ -42,7 +42,7 @@ class DocumentEnhancer:
     def _odd(value: int) -> int:
         return value if value % 2 == 1 else value + 1
 
-    def _normalize_illumination(self, gray: np.ndarray) -> np.ndarray:
+    def golge_temizleme(self, gray: np.ndarray) -> np.ndarray:
         k = self._odd(max(15, min(gray.shape[:2]) // 25))
         kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
         background = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, kernel)
@@ -50,7 +50,7 @@ class DocumentEnhancer:
         normalized = gray.astype(np.float32) / background * 255.0
         return np.clip(normalized, 0, 255).astype(np.uint8)
 
-    def _solid_print_mask(self, gray: np.ndarray, block: int) -> np.ndarray:
+    def siyah_baski_koruma(self, gray: np.ndarray, block: int) -> np.ndarray:
         """Koyu basılmış geniş alanların (şerit, logo, QR karesi) maskesi.
 
         Yerel eşikleme penceresine göre kalın bir koyu alanın içi, kendi çevresiyle
@@ -103,7 +103,7 @@ class DocumentEnhancer:
         paper = cv2.resize(paper, (w, h), interpolation=cv2.INTER_LINEAR)
         return (kept > 0) & (gray < self.solid_ratio * paper)
 
-    def _paper_limit(self, normalized: np.ndarray, block: int) -> np.ndarray | int:
+    def beyazlik_siniri(self, normalized: np.ndarray, block: int) -> np.ndarray | int:
         """Hangi parlaklıktan açık piksellerin kağıt sayılacağı; dokulu kağıtta aşağı iner.
 
         Dokulu, desenli veya kumlu çıkmış kağıtta zeminin kendisi yer yer koyulaşır ve
@@ -128,9 +128,9 @@ class DocumentEnhancer:
         limit = np.clip(255 - self.texture_gain * texture, self.INK_BLACK, self.PAPER_WHITE)
         return cv2.resize(limit, (w, h), interpolation=cv2.INTER_LINEAR)
 
-    def enhance_bw(self, warped: np.ndarray) -> np.ndarray:
+    def adaptif_esikleme(self, warped: np.ndarray) -> np.ndarray:
         gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
-        normalized = self._normalize_illumination(gray)
+        normalized = self.golge_temizleme(gray)
         block = self._odd(max(self.adaptive_block_size, min(gray.shape[:2]) // 40))
         binary = cv2.adaptiveThreshold(
             normalized,
@@ -142,10 +142,10 @@ class DocumentEnhancer:
         )
         # Kağıt zemininde yerel eşiklemenin ürettiği karıncalanmayı bastırır:
         # yalnızca normalize edilmiş görüntüde gerçekten koyu olan pikseller siyah kalır.
-        binary[normalized > self._paper_limit(normalized, block)] = 255
-        binary[self._solid_print_mask(gray, block)] = 0
+        binary[normalized > self.beyazlik_siniri(normalized, block)] = 255
+        binary[self.siyah_baski_koruma(gray, block)] = 0
         return binary
 
-    def process(self, image: np.ndarray, corners: np.ndarray) -> dict:
-        warped = self.warp_perspective(ensure_bgr(image), corners)
-        return {"warped": warped, "result_bw": self.enhance_bw(warped)}
+    def goruntu_iyilestirme(self, image: np.ndarray, corners: np.ndarray) -> dict:
+        warped = self.perspektif_duzeltme(ensure_bgr(image), corners)
+        return {"warped": warped, "result_bw": self.adaptif_esikleme(warped)}

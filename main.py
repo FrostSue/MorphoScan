@@ -4,10 +4,10 @@ from pathlib import Path
 
 import cv2
 
-from src.gallery import build_gallery
-from src.pdf import write_pdf
+from src.gallery import galeri_olusturma
+from src.pdf import pdf_olusturma
 from src.visualizer import PipelineVisualizer
-from src.utils import load_image, generate_sample_document
+from src.utils import generate_sample_document, goruntu_okuma
 
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tiff", ".tif", ".webp"}
 IPHONE_EXTENSIONS = {".heic", ".heif"}
@@ -79,10 +79,10 @@ def make_visualizer(output_dir: str, panel: bool) -> PipelineVisualizer:
         sys.exit(1)
 
 
-def save_pdf(scan_paths: list[str], path: Path) -> bool:
+def pdf_kaydetme(scan_paths: list[str], path: Path) -> bool:
     """PDF'i yazar; yazılamazsa (örneğin eski kopya açıksa) nedenini söyler."""
     try:
-        print(f"    PDF            : {write_pdf(scan_paths, str(path))} ({len(scan_paths)} sayfa)")
+        print(f"    PDF            : {pdf_olusturma(scan_paths, str(path))} ({len(scan_paths)} sayfa)")
         return True
     except OSError as exc:
         print(f"[HATA] PDF yazılamadı: {path} ({exc.strerror}). "
@@ -90,22 +90,22 @@ def save_pdf(scan_paths: list[str], path: Path) -> bool:
         return False
 
 
-def run_single(image_path: str, output_dir: str, panel: bool, pdf: bool = False) -> None:
+def tek_goruntu_isleme(image_path: str, output_dir: str, panel: bool, pdf: bool = False) -> None:
     print(f"\n[→] Görüntü işleniyor: {image_path}")
     path = Path(image_path)
     try:
-        image = load_image(image_path)
+        image = goruntu_okuma(image_path)
         viz = make_visualizer(output_dir, panel)
-        result = viz.process_and_visualize(image, stem=path.stem, source=image_path)
+        result = viz.belge_tarama(image, stem=path.stem, source=image_path)
     except IMAGE_ERRORS as exc:
         print(f"[HATA] {exc}{heic_hint([path])}")
         sys.exit(1)
     print(f"\n[✓] Tamamlandı — {result['total_ms']:.1f} ms")
-    if pdf and not save_pdf([result["scan_path"]], Path(result["scan_path"]).with_suffix(".pdf")):
+    if pdf and not pdf_kaydetme([result["scan_path"]], Path(result["scan_path"]).with_suffix(".pdf")):
         sys.exit(1)
 
 
-def run_batch(directory: str, output_dir: str, panel: bool, pdf: bool = False) -> None:
+def toplu_isleme(directory: str, output_dir: str, panel: bool, pdf: bool = False) -> None:
     folder = Path(directory)
     if not folder.is_dir():
         print(f"[HATA] Klasör bulunamadı: {directory}")
@@ -133,8 +133,8 @@ def run_batch(directory: str, output_dir: str, panel: bool, pdf: bool = False) -
         print(f"\n[{idx}/{len(files)}] {fpath.name}")
         # Tek bir bozuk dosya diğer görüntülerin işlenmesini engellememeli.
         try:
-            result = viz.process_and_visualize(
-                load_image(str(fpath)), stem=fpath.stem, source=str(fpath))
+            result = viz.belge_tarama(
+                goruntu_okuma(str(fpath)), stem=fpath.stem, source=str(fpath))
         except IMAGE_ERRORS as exc:
             print(f"  [!] Atlandı: {exc}")
             skipped.append(fpath.name)
@@ -152,12 +152,12 @@ def run_batch(directory: str, output_dir: str, panel: bool, pdf: bool = False) -
         sys.exit(1)
 
     avg_ms = sum(r["total_ms"] for r in results) / len(results)
-    gallery_path = build_gallery(output_dir, results)
+    gallery_path = galeri_olusturma(output_dir, results)
     print("\n[!] Toplu işlem durduruldu." if stopped else "\n[✓] Toplu işlem tamamlandı.")
     print(f"    İşlenen        : {len(results)}/{len(files)} görüntü")
     print(f"    Ortalama süre  : {avg_ms:.1f} ms/görüntü")
     print(f"    Galeri         : {gallery_path}")
-    pdf_ok = not pdf or save_pdf([r["scan_path"] for r in results], Path(output_dir) / "taramalar.pdf")
+    pdf_ok = not pdf or pdf_kaydetme([r["scan_path"] for r in results], Path(output_dir) / "taramalar.pdf")
     review = [r["stem"] for r in results if r["needs_review"]]
     if review:
         print(f"    Kontrol edilmeli ({len(review)}): {', '.join(review)}")
@@ -194,11 +194,11 @@ def main() -> None:
         return
 
     if args.image:
-        run_single(args.image, output_dir=args.output_dir, panel=args.panel, pdf=args.pdf)
+        tek_goruntu_isleme(args.image, output_dir=args.output_dir, panel=args.panel, pdf=args.pdf)
         return
 
     if args.batch:
-        run_batch(args.batch, output_dir=args.output_dir, panel=args.panel, pdf=args.pdf)
+        toplu_isleme(args.batch, output_dir=args.output_dir, panel=args.panel, pdf=args.pdf)
         return
 
     parser.print_help()

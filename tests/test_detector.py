@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from src.detector import DocumentDetector
-from src.utils import order_corners
+from src.utils import kose_siralama
 
 # (açıklama, köşeler, zemin rengi, gölge)
 SCENES = [
@@ -16,7 +16,7 @@ SCENES = [
 
 
 def corner_error(found, truth):
-    return float(np.abs(order_corners(np.float32(found)) - order_corners(np.float32(truth))).max())
+    return float(np.abs(kose_siralama(np.float32(found)) - kose_siralama(np.float32(truth))).max())
 
 
 @pytest.fixture(scope="module")
@@ -27,7 +27,7 @@ def detector():
 @pytest.mark.parametrize("name,corners,bg,shadow", SCENES, ids=[s[0] for s in SCENES])
 def test_detects_page_corners_on_synthetic_scene(detector, scene_factory, name, corners, bg, shadow):
     scene = scene_factory(corners, background=bg, seed=len(name), shadow=shadow)
-    result = detector.detect(scene)
+    result = detector.dort_kose_bulma(scene)
     assert not result["fallback_used"]
     # 1200 px yükseklikte 25 px ≈ görüntünün %2'si; tespit 600 px'te yapılır.
     assert corner_error(result["corners"], corners) < 25, result["corners"]
@@ -39,7 +39,7 @@ def test_page_with_dark_print_block_returns_outer_page(detector, scene_factory):
     scene = scene_factory(corners)
     # Sayfanın ortasına büyük, koyu bir reklam bloğu bas.
     scene[450:800, 250:650] = (40, 40, 120)
-    result = detector.detect(scene)
+    result = detector.dort_kose_bulma(scene)
     assert corner_error(result["corners"], corners) < 25
 
 
@@ -49,7 +49,7 @@ def test_page_filling_the_frame_uses_full_frame(detector):
     page = np.full((1100, 850, 3), 240, np.uint8)
     for y in range(80, 1050, 40):
         page[y:y + 4, 60:int(rng.integers(400, 800))] = 30
-    result = detector.detect(page)
+    result = detector.dort_kose_bulma(page)
     assert result["fallback_used"]
     h, w = page.shape[:2]
     np.testing.assert_allclose(result["corners"], [[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]], atol=3)
@@ -57,7 +57,7 @@ def test_page_filling_the_frame_uses_full_frame(detector):
 
 @pytest.mark.parametrize("shape", [(3000, 4000, 3), (10000, 1000, 3)])
 def test_full_frame_keeps_every_pixel_of_large_photos(detector, shape):
-    result = detector.detect(np.full(shape, 200, np.uint8))
+    result = detector.dort_kose_bulma(np.full(shape, 200, np.uint8))
     assert result["fallback_used"]
     h, w = shape[:2]
     np.testing.assert_array_equal(
@@ -69,15 +69,15 @@ def test_dark_background_region_is_not_selected(detector, scene_factory):
     corners = [[480, 300], [820, 300], [820, 1100], [480, 1100]]
     scene = scene_factory(corners, background=(150, 150, 150))
     scene[0:900, 0:400] = (15, 15, 15)
-    result = detector.detect(scene)
-    found = order_corners(np.float32(result["corners"]))
+    result = detector.dort_kose_bulma(scene)
+    found = kose_siralama(np.float32(result["corners"]))
     # Seçilen bölgenin merkezi koyu alanda olmamalı.
     cx, cy = found.mean(axis=0)
     assert not (cx < 400 and cy < 900)
 
 
 def test_result_contains_expected_fields(detector, scene_factory):
-    result = detector.detect(scene_factory([[150, 120], [750, 120], [750, 1080], [150, 1080]]))
+    result = detector.dort_kose_bulma(scene_factory([[150, 120], [750, 120], [750, 1080], [150, 1080]]))
     for key in ("corners", "corners_small", "closed_gray", "small_image", "scale",
                 "fallback_used", "score"):
         assert key in result
@@ -112,7 +112,7 @@ def make_folded_receipt(background, seed):
 def test_receipt_folded_twice_is_not_cut_at_a_fold(detector, background, seed):
     """Tek bölme değil, bütün makbuz seçilmeli."""
     image, corners = make_folded_receipt(background, seed)
-    result = detector.detect(image)
+    result = detector.dort_kose_bulma(image)
     assert not result["fallback_used"]
     assert corner_error(result["corners"], corners) < 25, result["corners"]
 
@@ -120,28 +120,28 @@ def test_receipt_folded_twice_is_not_cut_at_a_fold(detector, background, seed):
 def test_score_belongs_to_the_returned_quad(detector):
     """Dış sınır kuralı başka dörtgene geçtiğinde iç bloğun puanı bildirilmemeli."""
     image, _ = make_folded_receipt((70, 95, 125), 0)
-    result = detector.detect(image)
-    closed = detector._apply_morphological_closing(result["small_image"])
+    result = detector.dort_kose_bulma(image)
+    closed = detector.morfolojik_kapama(result["small_image"])
     ctx = detector._prepare_scoring(result["small_image"], closed)
-    assert result["score"] == pytest.approx(detector._score(result["corners_small"], ctx), abs=0.02)
+    assert result["score"] == pytest.approx(detector.aday_puanlama(result["corners_small"], ctx), abs=0.02)
 
 
 def test_gray_and_transparent_images_give_the_same_corners(detector, scene_factory):
     gray = cv2.cvtColor(scene_factory([[150, 120], [750, 120], [750, 1080], [150, 1080]]),
                         cv2.COLOR_BGR2GRAY)
-    expected = detector.detect(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))["corners"]
+    expected = detector.dort_kose_bulma(cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR))["corners"]
     for image in (gray, gray[:, :, None], cv2.cvtColor(gray, cv2.COLOR_GRAY2BGRA)):
-        np.testing.assert_allclose(detector.detect(image)["corners"], expected)
+        np.testing.assert_allclose(detector.dort_kose_bulma(image)["corners"], expected)
 
 
 @pytest.mark.parametrize("shape", [(1, 1, 3), (8, 600, 3), (5000, 20, 3)])
 def test_too_small_image_is_rejected_with_clear_message(detector, shape):
     with pytest.raises(ValueError, match="çok küçük"):
-        detector.detect(np.full(shape, 200, np.uint8))
+        detector.dort_kose_bulma(np.full(shape, 200, np.uint8))
 
 
 @pytest.mark.parametrize("shape", [(32, 32, 3), (32, 20000, 3), (20000, 32, 3)])
 def test_smallest_accepted_and_extremely_long_images_do_not_crash(detector, shape):
-    result = detector.detect(np.full(shape, 200, np.uint8))
+    result = detector.dort_kose_bulma(np.full(shape, 200, np.uint8))
     assert result["fallback_used"]
     assert np.isfinite(result["corners"]).all()

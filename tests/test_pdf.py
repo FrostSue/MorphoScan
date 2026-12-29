@@ -5,8 +5,8 @@ import zlib
 import numpy as np
 import pytest
 
-from src.pdf import A4, MARGIN, _page_layout, write_pdf
-from src.utils import save_image
+from src.pdf import A4, MARGIN, _page_layout, pdf_olusturma
+from src.utils import goruntu_kaydetme
 
 
 @pytest.fixture
@@ -17,13 +17,13 @@ def scans(tmp_path):
               for shape in ((301, 203), (150, 333))]
     paths = [str(tmp_path / f"tarama_{i}.png") for i in range(2)]
     for image, path in zip(images, paths):
-        save_image(image, path)
+        goruntu_kaydetme(image, path)
     return images, paths
 
 
 def test_every_scan_is_stored_without_loss(tmp_path, scans):
     images, paths = scans
-    data = open(write_pdf(paths, str(tmp_path / "çıktı.pdf")), "rb").read()
+    data = open(pdf_olusturma(paths, str(tmp_path / "çıktı.pdf")), "rb").read()
     found = re.findall(rb"/Width (\d+) /Height (\d+) .*?/Length (\d+) >>\nstream\n", data)
     starts = [m.end() for m in re.finditer(rb"/BitsPerComponent 1 .*?>>\nstream\n", data)]
     assert len(found) == 2
@@ -36,7 +36,7 @@ def test_every_scan_is_stored_without_loss(tmp_path, scans):
 
 def test_object_table_points_to_the_objects(tmp_path, scans):
     """Tablo yanlışsa bazı okuyucular dosyayı bozuk sayar."""
-    data = open(write_pdf(scans[1], str(tmp_path / "a.pdf")), "rb").read()
+    data = open(pdf_olusturma(scans[1], str(tmp_path / "a.pdf")), "rb").read()
     assert data.startswith(b"%PDF-1.4") and data.endswith(b"%%EOF\n")
     table = int(re.search(rb"startxref\n(\d+)", data)[1])
     assert data[table:].startswith(b"xref\n0 9\n")

@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 import cv2
 
-from .utils import load_image, resize_with_aspect
+from .utils import goruntu_kucultme, goruntu_okuma
 
 CATEGORIES = [
     ("fatura", "Fatura"),
@@ -215,12 +215,12 @@ def _photo(path: str, base: Path) -> str:
     """
     if Path(path).suffix.lower() not in (".tif", ".tiff"):
         return _link(path, base)
-    small, _ = resize_with_aspect(load_image(path), 1600)
+    small, _ = goruntu_kucultme(goruntu_okuma(path), 1600)
     data = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 85])[1]
     return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
 
 
-def build_gallery(output_dir: str, results: list[dict]) -> str:
+def galeri_olusturma(output_dir: str, results: list[dict]) -> str:
     """Toplu işlem sonuçlarından, çıktı dizinine göreli yollarla HTML galeri üretir.
 
     İşlem paneli üretildiyse panel ile tarama alt alta, üretilmediyse orijinal

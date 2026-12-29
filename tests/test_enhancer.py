@@ -8,7 +8,7 @@ from src.enhancer import DocumentEnhancer
 def test_warp_perspective_produces_upright_page_of_expected_size(scene_factory):
     corners = np.float32([[220, 90], [780, 210], [660, 1100], [90, 960]])
     scene = scene_factory(corners.tolist())
-    warped = DocumentEnhancer().warp_perspective(scene, corners)
+    warped = DocumentEnhancer().perspektif_duzeltme(scene, corners)
     h, w = warped.shape[:2]
     tl, tr, br, bl = corners
     # Hedef boyut, karşılıklı kenarlardan uzun olanıdır (çözünürlük kaybı olmasın).
@@ -24,8 +24,8 @@ def test_warp_accepts_corners_in_any_order(scene_factory):
     corners = np.float32([[150, 120], [750, 120], [750, 1080], [150, 1080]])
     scene = scene_factory(corners.tolist())
     enh = DocumentEnhancer()
-    a = enh.warp_perspective(scene, corners)
-    b = enh.warp_perspective(scene, corners[[2, 0, 3, 1]])
+    a = enh.perspektif_duzeltme(scene, corners)
+    b = enh.perspektif_duzeltme(scene, corners[[2, 0, 3, 1]])
     assert a.shape == b.shape
     assert np.mean(cv2.absdiff(a, b)) < 1.0
 
@@ -33,7 +33,7 @@ def test_warp_accepts_corners_in_any_order(scene_factory):
 def test_bw_output_is_binary():
     page = np.full((800, 600, 3), 230, np.uint8)
     cv2.putText(page, "MorphoScan", (60, 400), cv2.FONT_HERSHEY_SIMPLEX, 2, (20, 20, 20), 4)
-    bw = DocumentEnhancer().enhance_bw(page)
+    bw = DocumentEnhancer().adaptif_esikleme(page)
     assert bw.ndim == 2
     assert set(np.unique(bw).tolist()) <= {0, 255}
 
@@ -44,7 +44,7 @@ def test_bw_removes_shadow_and_keeps_text():
     page *= np.linspace(0.45, 1.0, 600)[None, :]
     page = cv2.cvtColor(page.astype(np.uint8), cv2.COLOR_GRAY2BGR)
     cv2.putText(page, "TEXT", (60, 400), cv2.FONT_HERSHEY_SIMPLEX, 3, (10, 10, 10), 8)
-    bw = DocumentEnhancer().enhance_bw(page)
+    bw = DocumentEnhancer().adaptif_esikleme(page)
     # Gölgeli boş kağıt beyaza dönmeli...
     blank = np.concatenate([bw[50:250].ravel(), bw[550:750].ravel()])
     assert np.mean(blank == 255) > 0.98
@@ -55,7 +55,7 @@ def test_bw_removes_shadow_and_keeps_text():
 def test_process_accepts_grayscale_input():
     page = np.random.default_rng(0).integers(0, 256, (400, 300), dtype=np.uint8)
     corners = np.float32([[0, 0], [299, 0], [299, 399], [0, 399]])
-    out = DocumentEnhancer().process(page, corners)
+    out = DocumentEnhancer().goruntu_iyilestirme(page, corners)
     # Köşeler tam kareyse hiçbir piksel kaybolmaz ve görüntü değişmez.
     np.testing.assert_array_equal(out["warped"][:, :, 0], page)
     assert out["result_bw"].shape == (400, 300)
@@ -68,14 +68,14 @@ def test_process_accepts_grayscale_input():
 ], ids=["dogru", "nokta", "ice_cokuk"])
 def test_corners_that_are_not_a_quad_are_rejected(corners):
     with pytest.raises(ValueError, match="dörtgen"):
-        DocumentEnhancer().process(np.full((400, 300, 3), 200, np.uint8), np.float32(corners))
+        DocumentEnhancer().goruntu_iyilestirme(np.full((400, 300, 3), 200, np.uint8), np.float32(corners))
 
 
 @pytest.mark.parametrize("thickness", [20, 40, 100, 400])
 def test_solid_black_bands_stay_black(thickness):
     page = np.full((1400, 1000, 3), 240, np.uint8)
     page[300:300 + thickness, 200:800] = 20
-    bw = DocumentEnhancer().enhance_bw(page)
+    bw = DocumentEnhancer().adaptif_esikleme(page)
     assert np.mean(bw[302:298 + thickness, 202:798] == 0) > 0.99
     bw[295:305 + thickness, 195:805] = 255
     assert np.mean(bw == 255) == 1.0
@@ -87,7 +87,7 @@ def test_white_text_on_black_band_is_kept():
     text = np.zeros_like(page)
     cv2.putText(text, "TOPLAM 125", (220, 385), cv2.FONT_HERSHEY_SIMPLEX, 2.6, 255, 8)
     page[text > 0] = 235
-    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    bw = DocumentEnhancer().adaptif_esikleme(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
     band = np.s_[300:420, 200:800]
     assert np.mean(bw[band][text[band] > 0] == 255) > 0.95
     assert np.mean(bw[band][text[band] == 0] == 0) > 0.95
@@ -100,7 +100,7 @@ def test_dark_text_on_coloured_band_is_kept():
     text = np.zeros_like(page)
     cv2.putText(text, "TOPLAM 125", (220, 385), cv2.FONT_HERSHEY_SIMPLEX, 2.6, 255, 8)
     page[text > 0] = 15
-    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    bw = DocumentEnhancer().adaptif_esikleme(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
     band = np.s_[300:420, 200:800]
     assert np.mean(bw[band][text[band] > 0] == 0) > 0.95
     assert np.mean(bw[band][text[band] == 0] == 255) > 0.7
@@ -111,7 +111,7 @@ def test_deep_shadow_entering_from_the_edge_still_turns_white():
     light = np.ones_like(page)
     light[400:1100, :450] = 0.3
     page = (page * cv2.GaussianBlur(light, (0, 0), 20)).astype(np.uint8)
-    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    bw = DocumentEnhancer().adaptif_esikleme(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
     assert np.mean(bw[450:1050, :400] == 255) > 0.99
 
 
@@ -137,8 +137,8 @@ def _woven(shape):
 def test_textured_paper_turns_white_and_keeps_the_text(texture):
     page, text = _text_page(texture((1400, 1000)))
     away = cv2.dilate(text.astype(np.uint8), np.ones((9, 9), np.uint8)) == 0
-    speckled = DocumentEnhancer(texture_gain=0).enhance_bw(page)
-    clean = DocumentEnhancer().enhance_bw(page)
+    speckled = DocumentEnhancer(texture_gain=0).adaptif_esikleme(page)
+    clean = DocumentEnhancer().adaptif_esikleme(page)
     assert np.mean(speckled[away] == 0) > 0.05  # Kural olmasaydı zemin noktalı çıkardı
     assert np.mean(clean[away] == 0) < 0.005
     assert np.mean(clean[text] == 0) > 0.95
@@ -150,8 +150,8 @@ def test_dense_print_is_not_mistaken_for_paper_texture():
     for x in range(100, 900, 8):  # Barkod: 4 piksel çizgi, 4 piksel boşluk
         page[1000:1200, x:x + 4] = 60
     page[300:330, 100:900:3] = 170  # Soluk ince baskı
-    with_rule = DocumentEnhancer().enhance_bw(page)
-    np.testing.assert_array_equal(with_rule, DocumentEnhancer(texture_gain=0).enhance_bw(page))
+    with_rule = DocumentEnhancer().adaptif_esikleme(page)
+    np.testing.assert_array_equal(with_rule, DocumentEnhancer(texture_gain=0).adaptif_esikleme(page))
 
 
 @pytest.mark.skipif(not hasattr(cv2, "QRCodeEncoder"), reason="OpenCV sürümünde QR üretici yok")
@@ -161,5 +161,5 @@ def test_qr_code_is_still_readable_in_the_scan(module):
     qr = cv2.resize(qr, None, fx=module, fy=module, interpolation=cv2.INTER_NEAREST)
     page = np.full((1400, 1000), 240, np.uint8)
     page[400:400 + qr.shape[0], 150:150 + qr.shape[1]] = np.minimum(qr, 240)
-    bw = DocumentEnhancer().enhance_bw(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
+    bw = DocumentEnhancer().adaptif_esikleme(cv2.cvtColor(page, cv2.COLOR_GRAY2BGR))
     assert cv2.QRCodeDetector().detectAndDecode(bw)[0] == "https://github.com/FrostSue/MorphoScan"

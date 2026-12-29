@@ -3,7 +3,7 @@ import numpy as np
 from pathlib import Path
 
 
-def load_image(path: str) -> np.ndarray:
+def goruntu_okuma(path: str) -> np.ndarray:
     """Görüntüyü BGR olarak okur.
 
     ``cv2.imread`` Windows'ta Türkçe karakterli yolları açamadığından dosya
@@ -37,7 +37,7 @@ def _over_white(bgr: np.ndarray, alpha: np.ndarray) -> np.ndarray:
     return np.clip(bgr * share + 255.0 * (1.0 - share) + 0.5, 0, 255).astype(np.uint8)
 
 
-def save_image(image: np.ndarray, path: str) -> None:
+def goruntu_kaydetme(image: np.ndarray, path: str) -> None:
     """Görüntüyü uzantısına göre kodlayıp yazar; yazılamazsa sessiz kalmaz, hata verir."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -60,7 +60,7 @@ def ensure_bgr(image: np.ndarray) -> np.ndarray:
     raise ValueError(f"Desteklenmeyen görüntü biçimi: {image.shape}")
 
 
-def resize_with_aspect(image: np.ndarray, max_dim: int = 1024) -> tuple[np.ndarray, float]:
+def goruntu_kucultme(image: np.ndarray, max_dim: int = 1024) -> tuple[np.ndarray, float]:
     h, w = image.shape[:2]
     scale = min(max_dim / max(h, w), 1.0)
     if scale == 1.0:
@@ -71,7 +71,7 @@ def resize_with_aspect(image: np.ndarray, max_dim: int = 1024) -> tuple[np.ndarr
     return resized, scale
 
 
-def order_corners(pts: np.ndarray) -> np.ndarray:
+def kose_siralama(pts: np.ndarray) -> np.ndarray:
     pts = pts.reshape(4, 2).astype(np.float32)
     center = pts.mean(axis=0)
     angles = np.arctan2(pts[:, 1] - center[1], pts[:, 0] - center[0])
@@ -146,6 +146,6 @@ def generate_sample_document(output_dir: str = "data/samples", count: int = 3) -
     for i in range(1, count + 1):
         image, _ = make_sample_document(i)
         path = str(Path(output_dir) / f"ornek_belge_{i:02d}.jpg")
-        save_image(image, path)
+        goruntu_kaydetme(image, path)
         paths.append(path)
     return paths

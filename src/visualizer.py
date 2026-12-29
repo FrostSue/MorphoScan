@@ -7,7 +7,7 @@ import numpy as np
 
 from .detector import DocumentDetector
 from .enhancer import DocumentEnhancer
-from .utils import save_image
+from .utils import goruntu_kaydetme
 
 SCANS_DIR = "taramalar"
 PANELS_DIR = "paneller"
@@ -34,7 +34,7 @@ class PipelineVisualizer:
         self.detector = DocumentDetector()
         self.enhancer = DocumentEnhancer()
 
-    def _draw_contour_on_image(self, image: np.ndarray, corners: np.ndarray) -> np.ndarray:
+    def sinir_cizme(self, image: np.ndarray, corners: np.ndarray) -> np.ndarray:
         vis = image.copy()
         pts = corners.astype(np.int32).reshape((-1, 1, 2))
         cv2.polylines(vis, [pts], True, (0, 255, 0), 3)
@@ -47,7 +47,7 @@ class PipelineVisualizer:
             return img
         return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
 
-    def _save_panel(
+    def panel_cizme(
         self, stem: str, detection: dict, enhancement: dict,
         timings: tuple[float, float, float],
     ) -> str:
@@ -57,7 +57,7 @@ class PipelineVisualizer:
         import matplotlib.pyplot as plt
 
         detection_ms, enhancement_ms, total_ms = timings
-        contour_vis = self._draw_contour_on_image(
+        contour_vis = self.sinir_cizme(
             detection["small_image"], detection["corners_small"]
         )
 
@@ -159,12 +159,12 @@ class PipelineVisualizer:
         record.write_text(json.dumps(sources, ensure_ascii=False, indent=1), encoding="utf-8")
         return name
 
-    def process_and_visualize(self, image: np.ndarray, stem: str, source: str | None = None) -> dict:
+    def belge_tarama(self, image: np.ndarray, stem: str, source: str | None = None) -> dict:
         """Görüntüyü tarayıp kaydeder. ``source`` verilirse başka fotoğrafın taraması ezilmez."""
         t0 = time.perf_counter()
-        detection = self.detector.detect(image)
+        detection = self.detector.dort_kose_bulma(image)
         t1 = time.perf_counter()
-        enhancement = self.enhancer.process(image, detection["corners"])
+        enhancement = self.enhancer.goruntu_iyilestirme(image, detection["corners"])
         t2 = time.perf_counter()
 
         detection_ms = (t1 - t0) * 1000
@@ -174,11 +174,11 @@ class PipelineVisualizer:
         if source is not None:
             stem = self._output_stem(stem, source)
         out_path = str(self.scan_dir / f"{stem}_tarama.png")
-        save_image(enhancement["result_bw"], out_path)
+        goruntu_kaydetme(enhancement["result_bw"], out_path)
 
         panel_path = None
         if self.panel:
-            panel_path = self._save_panel(stem, detection, enhancement,
+            panel_path = self.panel_cizme(stem, detection, enhancement,
                                           (detection_ms, enhancement_ms, total_ms))
 
         print(f"  [✓] Görüntü      : {stem}")

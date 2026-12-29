@@ -63,7 +63,7 @@ def test_real_sample(detector, stem, info):
     if path is None:
         pytest.skip(f"{stem} yerelde yok (gerçek görseller depoda tutulmaz)")
     img = cv2.imread(str(path))
-    result = detector.detect(img)
+    result = detector.dort_kose_bulma(img)
     if info.get("tam_kare_da_dogru") and result["fallback_used"]:
         return
     if info["durum"] == "tam_kare":
