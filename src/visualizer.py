@@ -69,25 +69,36 @@ class PipelineVisualizer:
         rows = [min(column * h / w, 4.6), min(max(column * warped_h / warped_w, 2.6), 4.6)]
         plt.rcParams["font.family"] = "DejaVu Sans"
         fig, axes = plt.subplots(
-            2, 3, figsize=(3 * column + 0.6, sum(rows) + 1.9), layout="constrained",
+            2, 3, figsize=(3 * column + 0.6, sum(rows) + 2.2), layout="constrained",
             gridspec_kw={"height_ratios": rows},
         )
         fig.patch.set_facecolor("#1a1a2e")
         fig.get_layout_engine().set(w_pad=0.12, h_pad=0.12)
 
+        # Görüntü, başlık, o adımı yapan fonksiyonlar ve renk haritası.
         panels = [
-            (self._bgr_to_rgb(detection["small_image"]), "1. Orijinal Giriş Görüntüsü", "gray"),
-            (detection["closed_gray"], "2. Morfolojik Kapama\n(Yazıların Silinmesi)", "gray"),
-            (self._bgr_to_rgb(contour_vis), "3. Aday Dörtgen Puanlama\nve Seçilen 4 Köşe", None),
-            (self._bgr_to_rgb(enhancement["warped"]), "4. Perspektif Düzeltme\n(Kuşbakışı Görünüm)", None),
-            (enhancement["result_bw"],
-             "5. Gölge Temizleme ve Adaptif Eşikleme\n(Tarayıcı Çıktısı)", "gray"),
-            (None, "6. İşlem Süresi ve Köşe Koordinatları", None),
+            (self._bgr_to_rgb(detection["small_image"]), "1. Orijinal Giriş Görüntüsü",
+             "goruntu_okuma()", "gray"),
+            (detection["closed_gray"], "2. Morfolojik Kapama\n(Yazıların Silinmesi)",
+             "morfolojik_kapama()", "gray"),
+            (self._bgr_to_rgb(contour_vis), "3. Aday Dörtgen Puanlama\nve Seçilen 4 Köşe",
+             "aday_puanlama() → dort_kose_bulma()", None),
+            (self._bgr_to_rgb(enhancement["warped"]), "4. Perspektif Düzeltme\n(Kuşbakışı Görünüm)",
+             "perspektif_duzeltme()", None),
+            (enhancement["result_bw"], "5. Gölge Temizleme ve Adaptif Eşikleme\n(Tarayıcı Çıktısı)",
+             "golge_temizleme() → adaptif_esikleme()", "gray"),
+            (None, "6. İşlem Süresi ve Köşe Koordinatları", "belge_tarama()", None),
         ]
 
-        for ax, (img, title, cmap) in zip(axes.flat, panels):
+        for ax, (img, title, functions, cmap) in zip(axes.flat, panels):
             ax.set_facecolor("#16213e")
-            ax.set_title(title, color="white", fontsize=9, pad=6, fontweight="bold")
+            # Başlığın sonundaki boş satıra fonksiyon adı yazılır.
+            ax.set_title(title + "\n", color="white", fontsize=9, pad=6, fontweight="bold")
+            ax.annotate(
+                functions, xy=(0.5, 1), xycoords="axes fraction", xytext=(0, 4),
+                textcoords="offset points", ha="center", va="bottom",
+                color="#7ee0b5", fontsize=9, fontfamily="monospace",
+            )
             ax.tick_params(colors="white", labelsize=7)
             for spine in ax.spines.values():
                 spine.set_edgecolor("#0f3460")
