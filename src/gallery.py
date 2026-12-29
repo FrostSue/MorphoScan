@@ -26,6 +26,9 @@ h1{text-align:center;font-size:1.6rem;margin-bottom:6px;color:#58a6ff}
 .stat{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px 24px;text-align:center}
 .stat span{display:block;font-size:1.8rem;font-weight:700;color:#58a6ff}
 .stat small{color:#8b949e;font-size:.8rem}
+.search{display:block;width:min(420px,100%);margin:0 auto 16px;padding:10px 16px;border-radius:20px;border:1px solid #30363d;background:#161b22;color:#e6edf3;font:inherit}
+.search:focus{outline:2px solid #1f6feb;border-color:#1f6feb}
+.empty{text-align:center;color:#8b949e;padding:30px 0}
 .filters{display:flex;justify-content:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
 .filters button{background:#21262d;border:1px solid #30363d;color:#c9d1d9;padding:6px 16px;border-radius:20px;cursor:pointer;font-size:.85rem}
 .filters button.active,.filters button:hover{background:#1f6feb;border-color:#1f6feb;color:#fff}
@@ -179,15 +182,35 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'ArrowLeft') show(idx - 1);
 });
 
-// ---- Kategori ve "kontrol et" filtreleri ----
+// ---- Ada göre arama, kategori ve "kontrol et" filtreleri ----
+const search = document.querySelector('.search');
+const empty = document.querySelector('.empty');
+let category = 'all';
+
+// Büyük/küçük harf, Türkçe karakter ve alt çizgi farkı aramayı etkilemez.
+function plain(text) {
+  return text.toLocaleLowerCase('tr').normalize('NFD').replace(/\\p{M}/gu, '')
+    .replace(/ı/g, 'i').replace(/[^\\p{L}\\p{N}]+/gu, ' ').trim();
+}
+function filterCards() {
+  const words = plain(search.value).split(' ');
+  let count = 0;
+  document.querySelectorAll('.card').forEach(c => {
+    const name = plain(c.querySelector('b').textContent);
+    const shown = (category === 'all' || c.dataset.cat === category
+      || (category === 'check' && c.classList.contains('check'))) && words.every(w => name.includes(w));
+    c.style.display = shown ? '' : 'none';
+    count += shown;
+  });
+  empty.hidden = count > 0;
+}
 document.querySelectorAll('.filters button').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('.filters button').forEach(b => b.classList.toggle('active', b === btn));
-  document.querySelectorAll('.card').forEach(c => {
-    const shown = btn.dataset.cat === 'all' || c.dataset.cat === btn.dataset.cat
-      || (btn.dataset.cat === 'check' && c.classList.contains('check'));
-    c.style.display = shown ? '' : 'none';
-  });
+  category = btn.dataset.cat;
+  filterCards();
 }));
+search.addEventListener('input', filterCards);
+filterCards();  // Sayfa yenilenince tarayıcı arama kutusundaki yazıyı koruyabilir.
 """
 
 
@@ -283,8 +306,10 @@ def galeri_olusturma(output_dir: str, results: list[dict]) -> str:
   <div class="stat"><span>{full}</span><small>Tam Kare</small></div>
   <div class="stat"><span>{review}</span><small>Kontrol Edilecek</small></div>
 </div>
+<input class="search" type="search" placeholder="Ada göre ara, ör. makbuz 04" aria-label="Fotoğraf ara" autocomplete="off">
 <div class="filters">{''.join(buttons)}</div>
 <div class="grid">{''.join(cards)}</div>
+<p class="empty" hidden>Bu aramaya uyan fotoğraf yok.</p>
 <div class="modal" id="modal">
   <div class="stage"><img alt="" draggable="false"></div>
   <div class="toolbar">
