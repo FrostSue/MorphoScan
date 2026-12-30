@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eef0ee">
+<meta name="format-detection" content="telephone=no">
+<title>MorphoScan paneli</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314191c'/%3E%3Cpath d='M9 7h11l4 4v14H9z' fill='%23fff'/%3E%3Cpath d='M12 14h9M12 18h9M12 22h5' stroke='%2300a651' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<main id="login" class="login" hidden>
+  <form id="login-form">
+    <h1>MorphoScan paneli</h1>
+    <p>Bu cihazı bağlamak için bilgisayardaki panelde <b>Telefonu bağla</b> düğmesine bas ve orada yazan kodu gir.</p>
+    <label for="code">Bağlantı kodu</label>
+    <input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-2345" required>
+    <p id="login-error" class="error" role="alert"></p>
+    <button class="primary" type="submit">Bağlan</button>
+  </form>
+</main>
+
+<div id="panel" hidden>
+  <header class="top">
+    <h1>MorphoScan</h1>
+    <span id="offline" class="offline" role="status" hidden>Bilgisayarla bağlantı yok, yeniden deneniyor</span>
+    <div class="top-actions">
+      <button id="open-folder" type="button" hidden>Klasörü aç</button>
+      <button id="connect" type="button" hidden>Telefonu bağla</button>
+    </div>
+  </header>
+
+  <section class="add" aria-label="Fotoğraf ekle">
+    <label class="button primary camera" for="camera">Fotoğraf çek</label>
+    <input id="camera" class="visually-hidden" type="file" accept="image/*" capture="environment">
+    <label class="button primary pick" for="files">Fotoğraf seç</label>
+    <input id="files" class="visually-hidden" type="file" multiple
+           accept="image/jpeg,image/png,image/webp,image/bmp,image/tiff,.jpg,.jpeg,.png,.webp,.bmp,.tif,.tiff">
+    <p class="add-hint">Tek tek veya topluca seçebilir, buraya sürükleyebilir ya da Ctrl+V ile yapıştırabilirsin.</p>
+  </section>
+
+  <section id="uploads" class="uploads" aria-live="polite" hidden></section>
+
+  <nav id="filters" class="filters" aria-label="Liste" hidden></nav>
+  <main id="grid" class="grid"></main>
+  <p id="empty" class="empty" hidden></p>
+</div>
+
+<div id="selection" class="selection" role="region" aria-label="Seçilenler" hidden>
+  <span id="selection-count"></span>
+  <button id="get-scans" type="button" class="primary">Taramaları indir</button>
+  <button id="get-raws" type="button">Ham dosyaları indir</button>
+  <button id="delete-selected" type="button" class="danger">Sil</button>
+  <button id="clear-selection" type="button">Seçimi bırak</button>
+</div>
+
+<dialog id="detail" class="detail" aria-labelledby="detail-title">
+  <header class="detail-top">
+    <button id="detail-close" type="button">Kapat</button>
+    <div class="detail-head">
+      <h2 id="detail-title"></h2>
+      <p id="detail-meta"></p>
+    </div>
+    <div class="detail-nav">
+      <button id="detail-prev" type="button" aria-label="Önceki fotoğraf">&#8592;</button>
+      <button id="detail-next" type="button" aria-label="Sonraki fotoğraf">&#8594;</button>
+    </div>
+  </header>
+  <p id="detail-note" class="note" hidden></p>
+  <div class="tabs" role="group" aria-label="Görünüm">
+    <button id="tab-scan" type="button" aria-pressed="true">Tarama</button>
+    <button id="tab-photo" type="button" aria-pressed="false">Fotoğraf</button>
+  </div>
+  <div class="panes">
+    <figure id="pane-photo" class="pane">
+      <div class="stage" id="photo-stage">
+        <div class="content" id="photo-content">
+          <img id="photo" alt="Gönderilen fotoğraf" draggable="false">
+          <svg id="outline" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><polygon></polygon></svg>
+        </div>
+        <canvas id="loupe" class="loupe" width="264" height="264" hidden></canvas>
+      </div>
+      <figcaption>Fotoğraf ve bulunan sınır</figcaption>
+    </figure>
+    <figure id="pane-scan" class="pane">
+      <div class="stage" id="scan-stage">
+        <div class="content" id="scan-content"><img id="scan" alt="Tarama" draggable="false"></div>
+        <p id="busy" class="busy" role="status" hidden></p>
+      </div>
+      <figcaption>Tarama</figcaption>
+    </figure>
+  </div>
+  <footer class="actions" id="view-actions">
+    <a id="get-scan" class="button primary">Taramayı indir</a>
+    <a id="get-raw" class="button">Ham fotoğrafı indir</a>
+    <button id="edit" type="button">Köşeleri düzelt</button>
+    <button id="turn" type="button">Döndür</button>
+    <a id="open-scan" class="button" target="_blank" rel="noopener">Yeni sekmede aç</a>
+    <button id="delete-one" type="button" class="danger">Sil</button>
+  </footer>
+  <footer class="actions" id="edit-actions" hidden>
+    <p>Köşeleri belgenin köşelerine sürükle.</p>
+    <button id="edit-apply" type="button" class="primary">Uygula</button>
+    <button id="edit-auto" type="button">Otomatik bul</button>
+    <button id="edit-full" type="button">Tüm kareyi al</button>
+    <button id="edit-cancel" type="button">Vazgeç</button>
+  </footer>
+</dialog>
+
+<dialog id="connect-dialog" class="box" aria-labelledby="connect-title">
+  <h2 id="connect-title">Telefonu bağla</h2>
+  <div id="connect-body"></div>
+  <div class="box-actions">
+    <button id="connect-again" type="button">Yeniden bak</button>
+    <button type="button" class="primary" data-close>Kapat</button>
+  </div>
+</dialog>
+
+<dialog id="confirm" class="box" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="box-actions">
+    <button type="button" data-close>Vazgeç</button>
+    <button id="confirm-ok" type="button" class="danger-solid">Sil</button>
+  </div>
+</dialog>
+
+<div id="drop" class="drop" hidden>Fotoğrafları bırak</div>
+<div id="toast" class="toast" role="status" popover="manual"></div>
+<noscript>Panel için tarayıcıda JavaScript açık olmalı.</noscript>
+<script src="/app.js"></script>
+</body>
+</html>
