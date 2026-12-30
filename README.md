@@ -61,6 +61,7 @@ Buruşuk ve yarısı gölgede kalmış gerçek bir market fişi: masa atılmış
 - İsteğe bağlı (`--panel`), ara adımları ve her adımı yapan fonksiyonu gösteren 6 panelli işlem görseli
 - Tek görüntü ve toplu klasör işleme modları (JPG, PNG, WebP, BMP, TIFF)
 - Toplu işlem sonrası orijinal ve taramayı yan yana gösteren, ada göre aranabilen ve kategoriye göre filtrelenebilen HTML sonuç galerisi
+- Telefonla çekilen fotoğrafı bilgisayarda tarayan, köşeleri elle düzeltmeye izin veren yerel web paneli
 - Sentetik test belgesi üretici ve pytest test paketi
 
 ---
@@ -195,6 +196,9 @@ MorphoScan/
 │   ├── gallery.py           # Toplu işlem sonuçları için HTML galeri
 │   ├── pdf.py               # Taramaları tek PDF dosyasında toplar
 │   └── utils.py             # Yardımcılar ve sentetik örnek üretici
+├── web_panel/
+│   ├── server.py            # Yerel sunucu: fotoğraf alma, sıraya koyma, tarama
+│   └── static/              # Tarayıcıda açılan sayfa (HTML, CSS, JavaScript)
 ├── tests/
 │   ├── conftest.py          # Bilinen köşeli sentetik sahne üretici
 │   ├── test_cli.py          # Uçtan uca: çıktı klasörleri, galeri, hatalı girdiler
@@ -202,6 +206,7 @@ MorphoScan/
 │   ├── test_enhancer.py     # Perspektif düzeltme ve gölge temizleme
 │   ├── test_pdf.py          # PDF yapısı, sayfa yerleşimi, kayıpsız saklama
 │   ├── test_utils.py        # Dosya okuma/yazma, köşe sıralama, örnek üretici
+│   ├── test_web_panel.py    # Panel: yükleme, bağlantı kodu, elle köşe, silme
 │   ├── test_real_samples.py # Gerçek fotoğraflarda regresyon testi
 │   ├── expected_corners.json # Geliştirmede kullanılan fotoğrafların gerçek köşeleri
 │   └── unseen_photos.json  # Yalnızca son ölçümde kullanılan fotoğraflar ve kaynakları
@@ -218,7 +223,8 @@ MorphoScan/
     ├── paneller/            # 6 panelli işlem görselleri (yalnızca --panel ile)
     ├── gallery.html         # Toplu işlem galerisi
     ├── taramalar.pdf        # Bütün taramalar tek dosyada (yalnızca --pdf ile)
-    └── kaynaklar.json       # Hangi taramanın hangi fotoğraftan geldiği
+    ├── kaynaklar.json       # Hangi taramanın hangi fotoğraftan geldiği
+    └── panel/               # Web paneline gönderilen fotoğraflar ve taramaları
 ```
 
 ---
@@ -290,6 +296,26 @@ Toplu işlem bitince `outputs/gallery.html` üretilir. Bu dosyayı tarayıcıda 
 python main.py --image belge.jpg --output-dir sonuclar/
 ```
 
+### 7. Telefondan Tarama: Web Paneli
+
+```bash
+python web_panel/server.py
+```
+
+Panel tarayıcıda `http://localhost:8800` adresinde açılır. Fotoğraflar bilgisayardan eklenebilir ya da aynı ağdaki telefonla çekilip gönderilebilir; telefona uygulama kurmak gerekmez. **Telefonu bağla** düğmesi, telefonda açılacak adresi ve bağlantı kodunu gösterir. Gönderilen fotoğraf bilgisayarda, komut satırıyla aynı sınıflar kullanılarak taranır ve sonuç iki cihazda da görünür. Sınır yanlış bulunduysa **Köşeleri düzelt** ile dört köşe elle yerine sürüklenir.
+
+Ek paket gerekmez, sunucu Python'un standart kütüphanesiyle yazılmıştır. Adımları yapan fonksiyonlar `web_panel/server.py` dosyasındadır:
+
+| Adım | Fonksiyon |
+|---|---|
+| Bağlantı kodunu üretme ve telefonun girişini denetleme | `kod_olusturma`, `telefon_girisi`, `yetki_denetleme` |
+| Telefondan gelen fotoğrafı alma ve sıraya koyma | `foto_yukleme`, `foto_ekleme` |
+| Sıradaki fotoğrafı tarama | `foto_tarama` |
+| Elle seçilen köşeleri denetleme ve yeniden tarama | `kose_denetleme`, `foto_degistirme` |
+| Seçilenleri tek dosyada indirme, silme | `toplu_indirme`, `foto_silme` |
+
+Fotoğraflar ve taramalar `outputs/panel/` klasöründe durur, internete gönderilmez; silinenler `silinenler` klasörüne taşınır. Kodu girmeyen cihaz fotoğrafları göremez, ancak bağlantı şifreli değildir (HTTP). Bu yüzden panel yalnızca güvenilen bir ağda veya telefonun kendi erişim noktasıyla kullanılmalıdır. `--yalniz-bu-bilgisayar` telefon erişimini kapatır, `--port` ve `--dosyalar` kapıyı ve klasörü değiştirir.
+
 ---
 
 ## Testler
@@ -301,6 +327,7 @@ python -m pytest tests -v
 
 - **Sentetik testler** her ortamda çalışır. Köşeleri bilinen eğik, perspektifli, gölgeli ve farklı zeminli sayfalar üretilir; bulunan köşelerin gerçek köşelere uzaklığı ölçülür. Ayrıca baskı bloğu tuzağı, koyu zemin tuzağı, kareyi dolduran düz tarama, iki yerden katlanmış makbuz, perspektif düzeltme boyutu, gölge temizleme, siyah şeridin ve renkli şerit üzerindeki yazının taramada korunması, dokulu kağıdın beyaza dönmesi ve barkod gibi yoğun baskının doku sanılmaması test edilir.
 - **Uçtan uca testler** programı komut satırından çalıştırır: çıktı klasörleri, galeri bağlantıları, Türkçe karakterli klasör yolları, bozuk veya desteklenmeyen dosyalar, ad çakışmaları, "Kontrol et" işareti, PDF çıktısı ve yarıda kesilen toplu işlem denetlenir.
+- **Web paneli testleri** sunucuyu gerçek bir kapıda açar ve tarayıcı gibi istek gönderir: yüklenen fotoğrafın doğru köşelerle taranması, kodsuz cihazların ve başka sitelerin reddedilmesi, elle köşe düzeltme, bozuk dosya, toplu indirme ve silme denetlenir.
 - **Gerçek fotoğraf testleri** `data/samples/` klasöründe bulunan görselleri `tests/expected_corners.json` ve `tests/unseen_photos.json` dosyalarındaki elle işaretlenmiş köşelerle karşılaştırır: örtüşme (IoU) 0,85'ten büyük olmalı ve hiçbir köşe görüntü köşegeninin %3'ünden fazla kaymamalıdır. Köşe kontrolü önemlidir, çünkü kareyi dolduran bir belgede yamuk bir sonuç bile yüksek örtüşme verir. Klasörde olmayan görseller atlanır. Bilinen sınırlamalar beklenen hata (`xfail`) olarak işaretlidir; iyileşme olduğunda görünür hale gelir.
 
 Gerçek test fotoğrafları farklı lisanslara sahip olduğundan depoya eklenmez. Fotoğrafların çoğu Wikimedia Commons'tan alınmıştır; son ölçümde kullanılan 30 fotoğrafın sayfa adresi ve lisansı `tests/unseen_photos.json` dosyasında yazar. README'deki market fişi bunlardan biridir ve kamu malıdır: [Grocery Store Receipt in Vienna](https://commons.wikimedia.org/wiki/File:Grocery_Store_Receipt_in_Vienna.jpg), Grandmaster Huon.
